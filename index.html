@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>タギロン オンライン</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; background:#fdf3e3; color:#4a3421; }
+  .wrap { max-width:560px; margin:0 auto; padding:12px 12px 40px; }
+  h1 { font-size:24px; text-align:center; margin:10px 0 2px; color:#d35400; letter-spacing:2px; }
+  .sub { text-align:center; font-size:12px; color:#a67c52; margin-bottom:12px; }
+  .card { background:#fffdf8; border:2px solid #f0d9b5; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 6px rgba(180,120,40,.08); }
+  .card h2 { font-size:16px; margin:0 0 10px; color:#b3541e; }
+  input[type=text], input[type=tel] { width:100%; padding:11px; font-size:16px; border:2px solid #e8cf9f; border-radius:10px; margin-bottom:8px; background:#fff; }
+  button { font-family:inherit; font-size:15px; font-weight:bold; border:none; border-radius:10px; padding:11px 14px; cursor:pointer; background:#f39c12; color:#fff; width:100%; margin:4px 0; }
+  button.sub2 { background:#e8cf9f; color:#7a5320; }
+  button.danger { background:#e74c3c; }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; gap:8px; } .row > * { flex:1; }
+  .notice { color:#c0392b; font-size:13px; min-height:18px; text-align:center; }
+  .hidden { display:none !important; }
+  .warn { background:#fdecea; color:#c0392b; border-radius:10px; padding:10px; font-size:13px; margin-bottom:12px; }
+  /* tiles */
+  .tiles { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
+  .tile { width:44px; height:58px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:bold; color:#fff; box-shadow:0 2px 4px rgba(0,0,0,.2); border-bottom:4px solid rgba(0,0,0,.18); }
+  .tile.r { background:linear-gradient(180deg,#e74c3c,#c0392b); }
+  .tile.b { background:linear-gradient(180deg,#3498db,#2471a3); }
+  .tile.g { background:linear-gradient(180deg,#2ecc71,#1e8449); }
+  .tile.back { background:repeating-linear-gradient(45deg,#b98a4a,#b98a4a 6px,#a5793d 6px,#a5793d 12px); color:#fff8; font-size:18px; }
+  .tile.sm { width:32px; height:42px; font-size:17px; border-radius:7px; }
+  /* question cards */
+  .field { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .qcard { background:#fff; border:2px solid #aed6f1; border-radius:10px; padding:10px 8px; font-size:13px; min-height:64px; cursor:pointer; text-align:left; font-weight:bold; color:#1a5276; line-height:1.4; }
+  .qcard.shared { border-color:#f5b7b1; color:#922b21; background:#fdf2f0; }
+  .qcard:disabled { opacity:.5; cursor:default; }
+  .qcard .tag { display:inline-block; font-size:10px; background:#e74c3c; color:#fff; border-radius:4px; padding:1px 5px; margin-bottom:3px; }
+  /* players */
+  .plist { display:flex; flex-wrap:wrap; gap:6px; }
+  .pchip { background:#fdf6e3; border:2px solid #e8cf9f; border-radius:999px; padding:5px 11px; font-size:13px; }
+  .pchip.turn { border-color:#f39c12; background:#fef9e7; box-shadow:0 0 0 2px #f9e79f; }
+  .pchip.elim { opacity:.5; text-decoration:line-through; }
+  .pchip.fin { border-color:#2ecc71; background:#eafaf1; }
+  .badge { font-size:10px; background:#f39c12; color:#fff; border-radius:4px; padding:1px 5px; margin-left:4px; }
+  .badge.fin { background:#27ae60; } .badge.elim { background:#888; }
+  /* log */
+  .log { max-height:260px; overflow-y:auto; font-size:13px; line-height:1.55; }
+  .log .ent { border-bottom:1px dashed #e8cf9f; padding:6px 0; }
+  .log .q { font-weight:bold; color:#1a5276; }
+  .log .a { margin-left:10px; }
+  /* memo */
+  .memoPos { border:1px solid #e8cf9f; border-radius:10px; padding:8px; margin-bottom:8px; background:#fffef9; }
+  .memoPos .ttl { font-size:12px; font-weight:bold; color:#b3541e; margin-bottom:5px; }
+  .chips { display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px; }
+  .chip { min-width:30px; text-align:center; padding:4px 5px; font-size:13px; font-weight:bold; border-radius:6px; border:2px solid #ccc; cursor:pointer; user-select:none; background:#fff; }
+  .chip.nr { color:#c0392b; border-color:#f0b7ae; } .chip.nb { color:#2471a3; border-color:#aed6f1; } .chip.ng { color:#1e8449; border-color:#a9dfbf; }
+  .chip.num { color:#555; border-color:#ddd; }
+  .chip.off { opacity:.32; text-decoration:line-through; }
+  .chip.autoOff { opacity:.32; text-decoration:line-through; border-style:dashed; }
+  .chip.conf { outline:3px solid #f1c40f; outline-offset:-1px; }
+  select { font-size:15px; padding:6px; border-radius:8px; border:2px solid #e8cf9f; background:#fff; }
+  .declPos { display:flex; align-items:center; gap:6px; margin-bottom:6px; font-size:13px; }
+  details.help summary { cursor:pointer; font-weight:bold; color:#b3541e; font-size:14px; }
+  details.help { font-size:13px; line-height:1.6; }
+  .center { text-align:center; }
+  .big { font-size:18px; font-weight:bold; }
+  .rankRow { padding:8px 4px; border-bottom:1px dashed #e8cf9f; font-size:15px; }
+  label.radio { display:block; background:#fdf6e3; border:2px solid #e8cf9f; border-radius:10px; padding:9px 11px; margin:6px 0; font-size:14px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔥 タギロン</h1>
+  <div class="sub">オンライン版 ／ 論理で相手のタイルを当てよう</div>
+  <div id="configWarn" class="warn hidden">⚠️ Firebase未設定です（firebaseConfigがプレースホルダー）。設定を差し替えるまでルーム接続はできません。</div>
+
+  <!-- エントリー -->
+  <div id="scrEntry">
+    <div class="card">
+      <h2>あそぶ</h2>
+      <input type="text" id="inName" placeholder="ニックネーム" maxlength="12">
+      <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:6px 0 2px;">メモの自動化（部屋を作る人の設定）</div>
+      <label class="radio"><input type="radio" name="memoMode" value="A"> A：ログだけ自動（候補の消し込みは手動）</label>
+      <label class="radio"><input type="radio" name="memoMode" value="B" checked> B：ログ＋直接わかる候補まで自動で消す</label>
+      <button id="btnCreate">部屋を作る</button>
+      <input type="tel" id="inRoom" placeholder="部屋ID（4桁）" maxlength="4" inputmode="numeric">
+      <button id="btnJoin" class="sub2">部屋に入る</button>
+      <button id="btnReconnect" class="sub2 hidden">↩ 前の部屋に再接続する</button>
+      <div class="notice" id="entryNotice"></div>
+    </div>
+    <div class="card">
+      <details class="help">
+        <summary>📖 ルール（かんたん版）</summary>
+        <p>数字タイル20枚（赤0〜4・6〜9、青0〜4・6〜9、緑5×2）を使います。自分のタイルは小さい順に自動で並びます（同数は赤が左）。</p>
+        <p>自分の番では、場の6枚の質問カードから1枚を選んで質問します。答えはシステムが自動で計算して全員に表示されます。使ったカードは山札から補充されます。</p>
+        <p><b>2人</b>：相手の5枚を当てる対戦。共有情報カードは2人とも答えます。宣言は自分の番に質問の代わりにでき、外れても次の番でまた宣言できます。先手が当てたら、後手にも宣言チャンスが1回あります（当てれば引き分け）。</p>
+        <p><b>3人</b>：各自5枚＋中央に伏せた5枚がターゲット。質問は自分以外の2人が答え、共有カードは全員が答えます。</p>
+        <p><b>4人</b>：各自4枚＋中央の伏せ4枚がターゲット。質問カードは19枚（中央系2枚を除く）で、すべての質問に全員が答えます。</p>
+        <p><b>3〜4人の宣言</b>：自分の番でなくても、いつでも1人1回だけ宣言できます。外れたら脱落（質問には答え続けます）。当たった人から順位が決まります。</p>
+        <p>メモは自分の端末だけに保存され、相手には見えません。</p>
+      </details>
+    </div>
+  </div>
+
+  <!-- ロビー -->
+  <div id="scrLobby" class="hidden">
+    <div class="card center">
+      <div>部屋ID</div>
+      <div class="big" style="font-size:30px;letter-spacing:6px;" id="lobbyCode">----</div>
+      <button id="btnShare" class="sub2">📤 招待を送る</button>
+      <div id="lobbyMemo" style="font-size:13px;margin-top:6px;"></div>
+    </div>
+    <div class="card">
+      <h2>参加者（2〜4人）</h2>
+      <div class="plist" id="lobbyPlayers"></div>
+      <div id="lobbyHostCtl" class="hidden">
+        <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">メモ設定（ホスト）</div>
+        <label class="radio"><input type="radio" name="memoModeLobby" value="A"> A：ログだけ自動</label>
+        <label class="radio"><input type="radio" name="memoModeLobby" value="B"> B：ログ＋直接わかる候補まで自動</label>
+        <button id="btnStart">ゲーム開始</button>
+      </div>
+      <div id="lobbyWait" class="center" style="font-size:13px;">ホストの開始を待っています…</div>
+      <button id="btnLeave" class="sub2">退出する</button>
+    </div>
+  </div>
+
+  <!-- ゲーム -->
+  <div id="scrGame" class="hidden">
+    <div class="card">
+      <div class="plist" id="gPlayers"></div>
+      <div id="gInfo" class="center" style="margin-top:8px;font-size:14px;"></div>
+      <div id="gTarget" class="center" style="margin-top:6px;"></div>
+    </div>
+    <div class="card" id="declCard">
+      <button id="btnDeclare" class="danger">🎯 宣言する</button>
+      <div id="declArea" class="hidden"></div>
+      <div id="declNotice" class="notice"></div>
+    </div>
+    <div class="card">
+      <h2>質問カード（場）<span id="deckInfo" style="font-size:12px;color:#a67c52;"></span></h2>
+      <div id="choiceArea" class="hidden" style="margin-bottom:8px;"></div>
+      <div class="field" id="gField"></div>
+    </div>
+    <div class="card">
+      <h2>📝 質問ログ</h2>
+      <div class="log" id="gLog"></div>
+    </div>
+    <div class="card">
+      <h2>🗒 メモ（自分だけ）<span id="memoModeLbl" style="font-size:12px;color:#a67c52;"></span></h2>
+      <div id="memoArea"></div>
+    </div>
+    <div class="card">
+      <h2>自分のタイル</h2>
+      <div class="tiles" id="myTiles"></div>
+      <button id="btnShare2" class="sub2">📤 招待を送る</button>
+      <button id="btnEndHost" class="sub2 hidden">ゲームを終了して結果へ（ホスト）</button>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <div id="scrResult" class="hidden">
+    <div class="card center">
+      <div class="big" id="resTitle">結果</div>
+      <div id="resBody" style="margin-top:8px;"></div>
+    </div>
+    <div class="card">
+      <h2>答え合わせ</h2>
+      <div id="resHands"></div>
+    </div>
+    <div class="card">
+      <button id="btnBackLobby" class="hidden">ロビーに戻る（ホスト）</button>
+      <button id="btnLeave2" class="sub2">退出する</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+"use strict";
+// ★ プレースホルダー：公開前に実際のFirebaseプロジェクトの設定に差し替えること
+const firebaseConfig = {
+  apiKey: "AIzaSyAnirv9kG2XRx6G077T-zuQFrUsoFaEbW4",
+  authDomain: "tagiron-online-b5f48.firebaseapp.com",
+  databaseURL: "https://tagiron-online-b5f48-default-rtdb.firebaseio.com",
+  projectId: "tagiron-online-b5f48",
+  storageBucket: "tagiron-online-b5f48.firebasestorage.app",
+  messagingSenderId: "754319882333",
+  appId: "1:754319882333:web:19f88548c0f86639bb35b4"
+};
+</script>
+<script>
+"use strict";
+/* ===PURE START=== */
+/* ================= 純粋ロジック（テスト対象） ================= */
+const COLOR_ORDER = { r:0, g:1, b:2 };
+const COLOR_NAME = { r:"赤", b:"青", g:"緑" };
+function buildTiles(){
+  const t = [];
+  [0,1,2,3,4,6,7,8,9].forEach(n => { t.push({c:"r", n}); });
+  [0,1,2,3,4,6,7,8,9].forEach(n => { t.push({c:"b", n}); });
+  t.push({c:"g", n:5}, {c:"g", n:5});
+  return t;
+}
+function sortHand(hand){
+  return hand.slice().sort((a,b) => (a.n - b.n) || (COLOR_ORDER[a.c] - COLOR_ORDER[b.c]));
+}
+function tileStr(t){ return COLOR_NAME[t.c] + t.n; }
+function handStr(hand){ return hand.map(tileStr).join(" "); }
+
+const QUESTIONS = [
+  { id:1,  key:"redSum",      text:"赤の数の合計は？" },
+  { id:2,  key:"maxMinusMin", text:"数字タイルの最大の数から最小の数を引いた数は？", shared:true },
+  { id:3,  key:"redCount",    text:"赤の数字タイルは何枚ある？" },
+  { id:4,  key:"top3Sum",     text:"大きいほうから3枚の合計数は？" },
+  { id:5,  key:"pairs",       text:"同じ数字タイルのペアは何組ある？" },
+  { id:6,  key:"bottom3Sum",  text:"小さいほうから3枚の合計数は？" },
+  { id:7,  key:"consecutive", text:"連番になっているタイルはどこ？" },
+  { id:8,  key:"where5",      text:"5はどこ？" },
+  { id:9,  key:"where89",     text:"8または9はどこ？（どちらかひとつ選択）", orChoice:[8,9] },
+  { id:10, key:"blueSum",     text:"青の数の合計は？" },
+  { id:11, key:"centerCmp",   text:"中央の数字タイルは5以上？4以下？", shared:true },
+  { id:12, key:"where12",     text:"1または2はどこ？（どちらかひとつ選択）", orChoice:[1,2] },
+  { id:13, key:"blueCount",   text:"青の数字タイルは何枚ある？" },
+  { id:14, key:"evenCount",   text:"偶数は何枚ある？（0も含む）" },
+  { id:15, key:"oddCount",    text:"奇数は何枚ある？" },
+  { id:16, key:"sameColorAdj",text:"連続して隣り合っている同じ色はどこ？" },
+  { id:17, key:"totalSum",    text:"タイルすべての合計数は？", shared:true },
+  { id:18, key:"where34",     text:"3または4はどこ？（どちらかひとつ選択）", orChoice:[3,4] },
+  { id:19, key:"where67",     text:"6または7はどこ？（どちらかひとつ選択）", orChoice:[6,7] },
+  { id:20, key:"where0",      text:"0はどこ？" },
+  { id:21, key:"center3Sum",  text:"中央の3枚の合計数は？" }
+];
+function questionById(id){ return QUESTIONS.find(q => q.id === id) || null; }
+function deckFor(playerCount){
+  return QUESTIONS.map(q => q.id).filter(id => !(playerCount === 4 && (id === 11 || id === 21)));
+}
+function fmtRanges(ranges){
+  if(!ranges.length) return "なし";
+  return ranges.map(r => "左から" + r[0] + "〜" + r[1] + "番目").join("、");
+}
+function wherePos(hand, num){
+  const pos = [];
+  hand.forEach((t,i) => { if(t.n === num) pos.push(i+1); });
+  return pos;
+}
+function fmtWhere(pos){
+  if(!pos.length) return "なし";
+  return pos.map(p => "左から" + p + "番目").join("、");
+}
+/* hand はソート済み前提。choice は orChoice 質問で選んだ数字 */
+function computeAnswer(qid, hand, choice){
+  const q = questionById(qid);
+  const nums = hand.map(t => t.n);
+  const sum = arr => arr.reduce((a,b) => a+b, 0);
+  const val = (v, extra) => ({ text:String(v), data:Object.assign({kind:"value", value:v, metric:q.key}, extra||{}) });
+  switch(q.key){
+    case "redSum":    return val(sum(hand.filter(t=>t.c==="r").map(t=>t.n)), {color:"r"});
+    case "blueSum":   return val(sum(hand.filter(t=>t.c==="b").map(t=>t.n)), {color:"b"});
+    case "redCount":  return val(hand.filter(t=>t.c==="r").length, {color:"r"});
+    case "blueCount": return val(hand.filter(t=>t.c==="b").length, {color:"b"});
+    case "maxMinusMin": return val(Math.max.apply(null,nums) - Math.min.apply(null,nums));
+    case "top3Sum":   return val(sum(nums.slice().sort((a,b)=>b-a).slice(0,3)));
+    case "bottom3Sum":return val(sum(nums.slice().sort((a,b)=>a-b).slice(0,3)));
+    case "totalSum":  return val(sum(nums));
+    case "center3Sum":return val(sum(nums.slice(1,4)));
+    case "pairs": {
+      const cnt = {}; nums.forEach(n => cnt[n] = (cnt[n]||0)+1);
+      return val(Object.keys(cnt).filter(k => cnt[k] === 2).length);
+    }
+    case "evenCount": return val(nums.filter(n => n % 2 === 0).length);
+    case "oddCount":  return val(nums.filter(n => n % 2 === 1).length);
+    case "centerCmp": {
+      const mid = hand[Math.floor(hand.length/2)].n;
+      const v = mid >= 5 ? "5以上" : "4以下";
+      return { text:v, data:{kind:"cmp", value:v, metric:q.key} };
+    }
+    case "consecutive": {
+      const rs = [];
+      for(let i=0;i<hand.length-1;i++) if(hand[i+1].n - hand[i].n === 1) rs.push([i+1, i+2]);
+      return { text:fmtRanges(rs), data:{kind:"ranges", ranges:rs, metric:q.key} };
+    }
+    case "sameColorAdj": {
+      const rs = [];
+      for(let i=0;i<hand.length-1;i++) if(hand[i].c === hand[i+1].c) rs.push([i+1, i+2]);
+      return { text:fmtRanges(rs), data:{kind:"ranges", ranges:rs, metric:q.key} };
+    }
+    case "where5": { const p = wherePos(hand,5); return { text:fmtWhere(p), data:{kind:"where", num:5, positions:p} }; }
+    case "where0": { const p = wherePos(hand,0); return { text:fmtWhere(p), data:{kind:"where", num:0, positions:p} }; }
+    case "where89": case "where12": case "where34": case "where67": {
+      const p = wherePos(hand, choice);
+      return { text:fmtWhere(p), data:{kind:"where", num:choice, positions:p} };
+    }
+  }
+  return { text:"？", data:{kind:"value", value:0} };
+}
+function judgeDeclaration(guess, target){
+  if(!guess || !target || guess.length !== target.length) return false;
+  for(let i=0;i<target.length;i++) if(guess[i].c !== target[i].c || guess[i].n !== target[i].n) return false;
+  return true;
+}
+/* Bモード：直接わかる候補の自動消去。
+   opts: { mode:2|3 (3=中央ターゲット3/4人), targetSize, ownTiles, entries, oppId }
+   entries: ログ [{answers:{pid:{data}}}] （公開情報のみ）
+   戻り値: { offNum:[pos->[nums]], offColor:[pos->[colors]], confNum:[pos->num|null] } */
+function computeMemoB(opts){
+  const size = opts.targetSize;
+  const offNum = [], offColor = [], confNum = [];
+  for(let i=0;i<size;i++){ offNum.push([]); offColor.push([]); confNum.push(null); }
+  const addOffNum = (pos, n) => { if(!offNum[pos].includes(n)) offNum[pos].push(n); };
+  const addOffColor = (pos, c) => { if(!offColor[pos].includes(c)) offColor[pos].push(c); };
+  const accounted = {}; // 数字ごとに「所在が判明した枚数」
+  (opts.ownTiles||[]).forEach(t => { accounted[t.n] = (accounted[t.n]||0) + 1; });
+  const entries = opts.entries || [];
+  if(opts.mode === 2){
+    entries.forEach(ent => {
+      const ans = ent.answers && ent.answers[opts.oppId];
+      if(!ans || !ans.data) return;
+      const d = ans.data;
+      if(d.kind === "where"){
+        if(!d.positions.length){ for(let p=0;p<size;p++) addOffNum(p, d.num); }
+        else {
+          d.positions.forEach(p => { confNum[p-1] = d.num; });
+          if(d.positions.length >= 2) for(let p=0;p<size;p++) if(!d.positions.includes(p+1)) addOffNum(p, d.num);
+        }
+      }
+      if(d.kind === "value" && d.color && (d.metric === "redCount" || d.metric === "blueCount")){
+        if(d.value === 0){ for(let p=0;p<size;p++) addOffColor(p, d.color); }
+        if(d.value === size){ ["r","b","g"].forEach(c => { if(c !== d.color) for(let p=0;p<size;p++) addOffColor(p, c); }); }
+      }
+    });
+    // 自分が両方持っている数字は相手は持っていない
+    for(let n=0;n<=9;n++) if((accounted[n]||0) >= 2) for(let p=0;p<size;p++) addOffNum(p, n);
+  } else {
+    entries.forEach(ent => {
+      if(!ent.answers) return;
+      Object.keys(ent.answers).forEach(pid => {
+        const ans = ent.answers[pid];
+        if(ans && ans.data && ans.data.kind === "where" && ans.data.positions.length){
+          accounted[ans.data.num] = (accounted[ans.data.num]||0) + ans.data.positions.length;
+        }
+      });
+    });
+    for(let n=0;n<=9;n++) if((accounted[n]||0) >= 2) for(let p=0;p<size;p++) addOffNum(p, n);
+  }
+  return { offNum, offColor, confNum };
+}
+/* ===PURE END=== */
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { buildTiles, sortHand, QUESTIONS, questionById, deckFor, computeAnswer, judgeDeclaration, computeMemoB, tileStr, handStr };
+}
+</script>
+<script>
+"use strict";
+/* ================= Firebase / 状態 ================= */
+const $ = id => document.getElementById(id);
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function shuffle(a){ const x = a.slice(); for(let i=x.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); const t = x[i]; x[i] = x[j]; x[j] = t; } return x; }
+
+let db = null, fbOk = false;
+try {
+  if (firebaseConfig.apiKey.indexOf("YOUR_") === 0) { $("configWarn").classList.remove("hidden"); }
+  else { firebase.initializeApp(firebaseConfig); db = firebase.database(); fbOk = true; }
+} catch(e){ $("configWarn").classList.remove("hidden"); }
+
+let myId = localStorage.getItem("tagiron_pid");
+if(!myId){ myId = "p" + Math.random().toString(36).slice(2,10); localStorage.setItem("tagiron_pid", myId); }
+let myName = localStorage.getItem("tagiron_name") || "";
+if(myName) $("inName").value = myName;
+let roomCode = "", R = null, roomRef = null;
+let pendingChoiceCard = null;   // orChoice 質問で数字選択中のカードid
+let showDeclare = false;        // 宣言入力を開いているか
+let lastGameId = null, memo = null; // memo は localStorage のみ
+
+const urlRoom = new URLSearchParams(location.search).get("room");
+if(urlRoom) $("inRoom").value = urlRoom.slice(0,4);
+if(localStorage.getItem("tagiron_room")) $("btnReconnect").classList.remove("hidden");
+
+function shareInvite(){
+  const url = location.origin + location.pathname + "?room=" + roomCode;
+  const text = "🔥タギロン オンライン 一緒に遊ぼう！ 部屋ID: " + roomCode + "\n" + url;
+  if(navigator.share){ navigator.share({title:"タギロン オンライン", text}).catch(()=>{}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(text).then(()=>alert("招待文をコピーしました")); }
+  else { prompt("このリンクを送ってね", url); }
+}
+$("btnShare").onclick = shareInvite; $("btnShare2").onclick = shareInvite;
+
+function attachRoom(code){
+  roomCode = code;
+  localStorage.setItem("tagiron_room", code);
+  roomRef = db.ref("tagironRooms/" + code);
+  roomRef.child("players/" + myId).onDisconnect().remove();
+  roomRef.on("value", snap => { R = snap.val(); onRoomUpdate(); });
+}
+function leaveRoom(){
+  if(roomRef){ roomRef.child("players/" + myId).remove(); roomRef.off(); }
+  localStorage.removeItem("tagiron_room");
+  roomCode = ""; R = null; roomRef = null;
+  showScreen("entry");
+}
+$("btnLeave").onclick = leaveRoom; $("btnLeave2").onclick = leaveRoom;
+$("btnReconnect").onclick = () => {
+  if(!fbOk) return $("entryNotice").textContent = "Firebase未設定のため接続できません";
+  const code = localStorage.getItem("tagiron_room");
+  if(!code) return;
+  db.ref("tagironRooms/" + code + "/players/" + myId).once("value").then(s => {
+    if(s.exists()){ myName = s.val().name || myName; attachRoom(code); }
+    else { localStorage.removeItem("tagiron_room"); $("entryNotice").textContent = "前の部屋はもうありません"; $("btnReconnect").classList.add("hidden"); }
+  });
+};
+$("btnCreate").onclick = () => {
+  if(!fbOk) return $("entryNotice").textContent = "Firebase未設定のため接続できません";
+  myName = $("inName").value.trim(); if(!myName) return $("entryNotice").textContent = "ニックネームを入れてね";
+  localStorage.setItem("tagiron_name", myName);
+  const memoMode = document.querySelector('input[name="memoMode"]:checked').value;
+  const code = String(Math.floor(1000 + Math.random()*9000));
+  db.ref("tagironRooms/" + code).set({
+    host: myId, phase:"lobby", memoMode: memoMode,
+    players: { [myId]: { name: myName } }, order: [myId], game: null
+  }).then(() => attachRoom(code));
+};
+$("btnJoin").onclick = () => {
+  if(!fbOk) return $("entryNotice").textContent = "Firebase未設定のため接続できません";
+  myName = $("inName").value.trim(); if(!myName) return $("entryNotice").textContent = "ニックネームを入れてね";
+  localStorage.setItem("tagiron_name", myName);
+  const code = $("inRoom").value.trim(); if(!/^\d{4}$/.test(code)) return $("entryNotice").textContent = "部屋IDは4桁の数字だよ";
+  db.ref("tagironRooms/" + code).once("value").then(snap => {
+    if(!snap.exists()) return $("entryNotice").textContent = "その部屋が見つかりません";
+    const room = snap.val();
+    if(room.phase !== "lobby" && !(room.players && room.players[myId])) return $("entryNotice").textContent = "ゲームが始まっている部屋です";
+    const upd = {};
+    upd["players/" + myId] = { name: myName };
+    const order = room.order || [];
+    if(!order.includes(myId)) upd["order"] = order.concat([myId]);
+    db.ref("tagironRooms/" + code).update(upd).then(() => attachRoom(code));
+  });
+};
+document.querySelectorAll('input[name="memoModeLobby"]').forEach(r => {
+  r.addEventListener("change", () => { if(R && R.host === myId) roomRef.update({ memoMode: r.value }); });
+});
+$("btnStart").onclick = () => { if(R && R.host === myId) startGame(); };
+$("btnBackLobby").onclick = () => { if(R && R.host === myId) roomRef.update({ phase:"lobby", game:null }); };
+
+function showScreen(name){
+  ["Entry","Lobby","Game","Result"].forEach(s => $("scr" + s).classList.toggle("hidden", s.toLowerCase() !== name));
+}
+function onRoomUpdate(){
+  if(!R){ showScreen("entry"); return; }
+  if(R.phase === "lobby") renderLobby();
+  else if(R.phase === "playing") renderGame();
+  else if(R.phase === "result") renderResult();
+}
+function pname(pid){ return (R.players && R.players[pid] && R.players[pid].name) || "？"; }
+function isHost(){ return R && R.host === myId; }
+
+/* ================= ロビー ================= */
+function renderLobby(){
+  showScreen("lobby");
+  $("lobbyCode").textContent = roomCode;
+  $("lobbyMemo").textContent = "メモ設定：" + (R.memoMode === "B" ? "B（ログ＋直接わかる候補まで自動）" : "A（ログだけ自動）");
+  const order = R.order || [];
+  $("lobbyPlayers").innerHTML = order.map(pid =>
+    '<span class="pchip">' + esc(pname(pid)) + (pid === R.host ? '<span class="badge">ホスト</span>' : '') + (pid === myId ? '<span class="badge">あなた</span>' : '') + '</span>'
+  ).join("");
+  const host = isHost();
+  $("lobbyHostCtl").classList.toggle("hidden", !host);
+  $("lobbyWait").classList.toggle("hidden", host);
+  document.querySelectorAll('input[name="memoModeLobby"]').forEach(r => { r.checked = (r.value === (R.memoMode || "B")); });
+  $("btnStart").disabled = order.length < 2 || order.length > 4;
+  $("btnStart").textContent = order.length < 2 ? "ゲーム開始（2人以上で開始できます）" : "ゲーム開始（" + order.length + "人）";
+}
+
+/* ================= ゲーム開始 ================= */
+function startGame(){
+  const order = (R.order || []).slice();
+  const count = order.length;
+  const tiles = shuffle(buildTiles());
+  const handSize = count === 4 ? 4 : 5;
+  const hands = {}, status = {};
+  order.forEach((pid, i) => { hands[pid] = sortHand(tiles.slice(i*handSize, (i+1)*handSize)); status[pid] = "active"; });
+  const rest = tiles.slice(order.length * handSize);
+  const center = count >= 3 ? sortHand(rest.slice(0, handSize)) : null;
+  const deckIds = shuffle(deckFor(count));
+  const game = {
+    gameId: Date.now(), count: count, handSize: handSize,
+    turn: order[0], startPlayer: order[0],
+    hands: hands, center: center,
+    field: deckIds.slice(0, 6), deck: deckIds.slice(6),
+    log: [], declared: {}, status: status,
+    finishOrder: [], elimOrder: [],
+    pendingDecl: null, finalChance: null, lastDecl: null,
+    rankings: null, draw: false
+  };
+  roomRef.update({ phase:"playing", game: game });
+}
+
+/* ================= 質問 ================= */
+function respondentsFor(game, card, asker){
+  const order = R.order;
+  if(game.count === 2){
+    if(card.shared) return order.slice();
+    return order.filter(p => p !== asker);
+  }
+  if(game.count === 3){
+    if(card.shared) return order.slice();
+    return order.filter(p => p !== asker);
+  }
+  return order.slice(); // 4人は全質問が共有扱い
+}
+function nextActivePid(game, fromPid){
+  const order = R.order;
+  let i = order.indexOf(fromPid);
+  for(let k=0;k<order.length;k++){
+    i = (i + 1) % order.length;
+    if(game.status[order[i]] === "active") return order[i];
+  }
+  return fromPid;
+}
+function askQuestion(cardId, choice){
+  const game = R.game; if(!game || game.pendingDecl || game.finalChance) return;
+  if(game.turn !== myId || game.status[myId] !== "active") return;
+  const card = questionById(cardId); if(!card) return;
+  if(card.orChoice && choice == null){
+    pendingChoiceCard = cardId; renderGame(); return;
+  }
+  pendingChoiceCard = null;
+  const g = JSON.parse(JSON.stringify(game));
+  const answers = {};
+  respondentsFor(g, card, myId).forEach(pid => { answers[pid] = computeAnswer(cardId, g.hands[pid], choice); });
+  if(!Array.isArray(g.log)) g.log = [];
+  g.log.push({ asker: myId, card: cardId, choice: (choice == null ? null : choice), answers: answers });
+  g.field = g.field.filter(id => id !== cardId);
+  if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
+  g.lastDecl = null;
+  if(g.count === 2){
+    if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true); return; }
+    g.turn = (R.order.filter(p => p !== myId)[0]);
+  } else {
+    g.turn = nextActivePid(g, myId);
+  }
+  roomRef.child("game").set(g);
+}
+</script>
+<script>
+"use strict";
+/* ================= 宣言 ================= */
+function canDeclare(game){
+  if(!game || game.status[myId] !== "active") return false;
+  if(game.count === 2){
+    if(game.finalChance) return game.finalChance === myId;
+    return game.turn === myId && !game.pendingDecl;
+  }
+  if(game.declared && game.declared[myId]) return false;
+  return true;
+}
+function openDeclare(){
+  const game = R.game; if(!game || !canDeclare(game)) return;
+  if(game.count === 2){ showDeclare = true; renderGame(); return; }
+  if(game.pendingDecl) return;
+  roomRef.child("game/pendingDecl").transaction(cur => (cur ? undefined : myId), (err, committed) => {
+    if(committed){ showDeclare = true; renderGame(); }
+  });
+}
+function cancelDeclare(){
+  showDeclare = false;
+  const game = R.game;
+  if(game && game.count >= 3 && game.pendingDecl === myId) roomRef.child("game/pendingDecl").set(null);
+  renderGame();
+}
+function buildRankings(g){
+  const order = R.order;
+  const actives = order.filter(p => g.status[p] === "active");
+  const elims = (g.elimOrder || []).slice().reverse();
+  return (g.finishOrder || []).concat(actives, elims);
+}
+function finishGame(g, rankings, draw){
+  g.rankings = rankings; g.draw = !!draw; g.pendingDecl = null;
+  roomRef.update({ phase:"result", game: g });
+}
+function centerShouldEnd(g){
+  const actives = (R.order || []).filter(p => g.status[p] === "active");
+  return actives.length <= 1;
+}
+function submitDeclaration(){
+  const game = R.game; if(!game) return;
+  const size = game.handSize;
+  const guess = [];
+  for(let i=0;i<size;i++){
+    guess.push({ n: parseInt($("declN" + i).value, 10), c: $("declC" + i).value });
+  }
+  const g = JSON.parse(JSON.stringify(game));
+  if(!Array.isArray(g.log)) g.log = [];
+  if(g.count === 2){
+    const opp = R.order.filter(p => p !== myId)[0];
+    const ok = judgeDeclaration(guess, g.hands[opp]);
+    showDeclare = false;
+    if(g.finalChance === myId){
+      if(ok){ finishGame(g, [], true); }
+      else { finishGame(g, [g.startPlayer, myId], false); }
+      return;
+    }
+    if(ok){
+      if(myId === g.startPlayer){
+        g.finalChance = opp; g.turn = opp;
+        g.lastDecl = { pid: myId, correct: true, finalPending: true };
+        roomRef.child("game").set(g);
+      } else {
+        finishGame(g, [myId, opp], false);
+      }
+      return;
+    }
+    g.lastDecl = { pid: myId, correct: false };
+    g.turn = opp;
+    roomRef.child("game").set(g);
+    return;
+  }
+  // 3〜4人：中央がターゲット
+  const ok = judgeDeclaration(guess, g.center);
+  if(!g.declared) g.declared = {};
+  g.declared[myId] = true;
+  g.pendingDecl = null;
+  showDeclare = false;
+  if(ok){
+    g.status[myId] = "finished";
+    if(!Array.isArray(g.finishOrder)) g.finishOrder = [];
+    g.finishOrder.push(myId);
+    g.lastDecl = { pid: myId, correct: true };
+  } else {
+    g.status[myId] = "eliminated";
+    if(!Array.isArray(g.elimOrder)) g.elimOrder = [];
+    g.elimOrder.push(myId);
+    g.lastDecl = { pid: myId, correct: false };
+  }
+  if(g.turn === myId && g.status[myId] !== "active") g.turn = nextActivePid(g, myId);
+  if(centerShouldEnd(g)){ finishGame(g, buildRankings(g), false); return; }
+  roomRef.child("game").set(g);
+}
+function passFinalChance(){
+  const game = R.game; if(!game || game.finalChance !== myId) return;
+  const g = JSON.parse(JSON.stringify(game));
+  finishGame(g, [g.startPlayer, myId], false);
+}
+$("btnDeclare").onclick = openDeclare;
+$("btnEndHost").onclick = () => {
+  const game = R.game; if(!game || !isHost()) return;
+  const g = JSON.parse(JSON.stringify(game));
+  if(g.count === 2){ finishGame(g, [], true); }
+  else { finishGame(g, buildRankings(g), false); }
+};
+
+/* ================= メモ（localStorageのみ） ================= */
+function memoKey(game){ return "tagiron_memo_" + roomCode + "_" + game.gameId + "_" + myId; }
+function loadMemo(game){
+  try { memo = JSON.parse(localStorage.getItem(memoKey(game))) || null; } catch(e){ memo = null; }
+  if(!memo) memo = { crossNum:{}, crossCol:{}, confNum:{}, confCol:{} };
+}
+function saveMemo(game){ localStorage.setItem(memoKey(game), JSON.stringify(memo)); }
+function toggleMemo(game, pos, kind, val){
+  const store = kind === "num" ? memo.crossNum : memo.crossCol;
+  const arr = store[pos] || [];
+  const i = arr.indexOf(val);
+  if(i >= 0) arr.splice(i, 1); else arr.push(val);
+  store[pos] = arr; saveMemo(game); renderGame();
+}
+function renderMemo(game){
+  const size = game.handSize;
+  $("memoModeLbl").textContent = "（モード" + (R.memoMode || "B") + (R.memoMode === "B" ? "：直接わかる候補は自動で消えます" : "：消し込みは手動") + "）";
+  let auto = null;
+  if(R.memoMode === "B"){
+    const opp = game.count === 2 ? R.order.filter(p => p !== myId)[0] : null;
+    auto = computeMemoB({ mode: game.count === 2 ? 2 : 3, targetSize: size, ownTiles: game.hands[myId] || [], entries: game.log || [], oppId: opp });
+  }
+  let html = "";
+  for(let p=0;p<size;p++){
+    const crossN = (memo.crossNum[p] || []), crossC = (memo.crossCol[p] || []);
+    const autoN = auto ? auto.offNum[p] : [], autoC = auto ? auto.offColor[p] : [];
+    const confN = (memo.confNum[p] != null && memo.confNum[p] !== "") ? Number(memo.confNum[p]) : (auto ? auto.confNum[p] : null);
+    let confC = memo.confCol[p] || "";
+    if(!confC && autoC.length === 2) confC = ["r","b","g"].filter(c => !autoC.includes(c))[0];
+    html += '<div class="memoPos"><div class="ttl">' + (p+1) + '番目' + (confN != null ? '　数字確定：' + confN : '') + (confC ? '　色確定：' + COLOR_NAME[confC] : '') + '</div><div class="chips">';
+    for(let n=0;n<=9;n++){
+      let cls = "chip num";
+      if(autoN.includes(n)) cls += " autoOff"; else if(crossN.includes(n)) cls += " off";
+      if(confN === n) cls += " conf";
+      html += '<span class="' + cls + '" data-memo="num:' + p + ':' + n + '">' + n + '</span>';
+    }
+    html += '</div><div class="chips">';
+    [["r","赤"],["b","青"],["g","緑"]].forEach(([c, nm]) => {
+      let cls = "chip n" + c;
+      if(autoC.includes(c)) cls += " autoOff"; else if(crossC.includes(c)) cls += " off";
+      if(confC === c) cls += " conf";
+      html += '<span class="' + cls + '" data-memo="col:' + p + ':' + c + '">' + nm + '</span>';
+    });
+    html += '</div><div style="font-size:12px;">確定：数字 <select data-conf="num:' + p + '"><option value="">−</option>';
+    for(let n=0;n<=9;n++) html += '<option value="' + n + '"' + (memo.confNum[p] === n || memo.confNum[p] === String(n) ? " selected" : "") + '>' + n + '</option>';
+    html += '</select> 色 <select data-conf="col:' + p + '"><option value="">−</option>';
+    [["r","赤"],["b","青"],["g","緑"]].forEach(([c, nm]) => { html += '<option value="' + c + '"' + (memo.confCol[p] === c ? " selected" : "") + '>' + nm + '</option>'; });
+    html += '</select></div></div>';
+  }
+  $("memoArea").innerHTML = html;
+  $("memoArea").querySelectorAll("[data-memo]").forEach(el => {
+    el.addEventListener("click", () => {
+      const [kind, pos, val] = el.dataset.memo.split(":");
+      if(el.classList.contains("autoOff")) return;
+      toggleMemo(game, Number(pos), kind, kind === "num" ? Number(val) : val);
+    });
+  });
+  $("memoArea").querySelectorAll("[data-conf]").forEach(el => {
+    el.addEventListener("change", () => {
+      const [kind, pos] = el.dataset.conf.split(":");
+      if(kind === "num") memo.confNum[pos] = el.value === "" ? "" : Number(el.value);
+      else memo.confCol[pos] = el.value;
+      saveMemo(game); renderGame();
+    });
+  });
+}
+
+/* ================= ゲーム画面 ================= */
+function tilesHTML(hand, sm){
+  return hand.map(t => '<div class="tile ' + t.c + (sm ? " sm" : "") + '">' + t.n + '</div>').join("");
+}
+function renderGame(){
+  showScreen("game");
+  const game = R.game; if(!game) return;
+  if(game.gameId !== lastGameId){ lastGameId = game.gameId; loadMemo(game); showDeclare = false; pendingChoiceCard = null; }
+  const order = R.order || [];
+  // プレイヤー表示
+  $("gPlayers").innerHTML = order.map(pid => {
+    const st = game.status[pid];
+    let cls = "pchip", badge = "";
+    if(st === "eliminated"){ cls += " elim"; badge = '<span class="badge elim">脱落</span>'; }
+    else if(st === "finished"){ cls += " fin"; badge = '<span class="badge fin">' + ((game.finishOrder || []).indexOf(pid) + 1) + '位確定</span>'; }
+    if(game.turn === pid && st === "active") cls += " turn";
+    return '<span class="' + cls + '">' + esc(pname(pid)) + (pid === myId ? '<span class="badge">あなた</span>' : '') + badge + '</span>';
+  }).join("");
+  // 状況テキスト
+  let info = "";
+  if(game.pendingDecl && game.pendingDecl !== myId) info = "⏸ " + esc(pname(game.pendingDecl)) + "さんが宣言中です…";
+  else if(game.pendingDecl === myId) info = "⏸ あなたが宣言中です（他の人は待っています）";
+  else if(game.finalChance) info = game.finalChance === myId ? "🎯 最後の宣言チャンス！当てれば引き分けです" : "相手の最後の宣言チャンスです…";
+  else if(game.turn === myId && game.status[myId] === "active") info = "あなたの番です。質問カードを選んでね";
+  else if(game.status[myId] !== "active") info = game.status[myId] === "finished" ? "🎉 あなたは当てました！他の人の結果を待っています" : "あなたは脱落しました。観戦中です（質問への回答は自動で続きます）";
+  else info = esc(pname(game.turn)) + "さんの番です";
+  if(game.lastDecl) info += '<br>📣 ' + esc(pname(game.lastDecl.pid)) + 'さんの宣言：' + (game.lastDecl.correct ? "正解！🎉" : "不正解でした");
+  $("gInfo").innerHTML = info;
+  // ターゲット表示
+  if(game.count === 2) $("gTarget").innerHTML = "ターゲット：" + esc(pname(order.filter(p => p !== myId)[0])) + "さんのタイル（5枚）";
+  else $("gTarget").innerHTML = 'ターゲット：中央のタイル<div class="tiles" style="margin-top:4px;">' + Array(game.handSize).fill('<div class="tile back sm">？</div>').join("") + '</div>';
+  // 宣言まわり
+  const cd = canDeclare(game);
+  $("btnDeclare").disabled = !cd;
+  $("btnDeclare").textContent = game.count === 2 ? "🎯 宣言する（自分の番に質問の代わり）" : "🎯 宣言する（1回だけ・いつでもOK）";
+  let da = "";
+  if(showDeclare && cd){
+    da = '<div style="margin-top:8px;font-size:13px;">小さい順に、位置ごとの色と数字を選んでね</div>';
+    for(let i=0;i<game.handSize;i++){
+      da += '<div class="declPos"><span>' + (i+1) + '番目</span><select id="declC' + i + '"><option value="r">赤</option><option value="b">青</option><option value="g">緑</option></select><select id="declN' + i + '">';
+      for(let n=0;n<=9;n++) da += '<option value="' + n + '">' + n + '</option>';
+      da += '</select></div>';
+    }
+    da += '<button id="btnDeclSubmit" class="danger">これで宣言！</button><button id="btnDeclCancel" class="sub2">やめる</button>';
+  } else if(game.finalChance === myId && game.count === 2){
+    da = '<button id="btnPassFinal" class="sub2">宣言しない（相手の勝ち）</button>';
+  }
+  $("declArea").innerHTML = da;
+  $("declArea").classList.toggle("hidden", !da);
+  if($("btnDeclSubmit")) $("btnDeclSubmit").onclick = submitDeclaration;
+  if($("btnDeclCancel")) $("btnDeclCancel").onclick = cancelDeclare;
+  if($("btnPassFinal")) $("btnPassFinal").onclick = passFinalChance;
+  // 質問フィールド
+  $("deckInfo").textContent = "／山札 残り" + ((game.deck || []).length) + "枚";
+  const myTurn = game.turn === myId && game.status[myId] === "active" && !game.pendingDecl && !game.finalChance;
+  if(pendingChoiceCard != null && myTurn){
+    const card = questionById(pendingChoiceCard);
+    $("choiceArea").classList.remove("hidden");
+    $("choiceArea").innerHTML = '<div style="font-size:13px;font-weight:bold;">どちらの数字を聞く？</div><div class="row">' +
+      card.orChoice.map(n => '<button data-choice="' + n + '">' + n + ' はどこ？</button>').join("") +
+      '<button class="sub2" id="btnChoiceCancel">やめる</button></div>';
+    $("choiceArea").querySelectorAll("[data-choice]").forEach(b => b.addEventListener("click", () => askQuestion(pendingChoiceCard, Number(b.dataset.choice))));
+    $("btnChoiceCancel").onclick = () => { pendingChoiceCard = null; renderGame(); };
+  } else { $("choiceArea").classList.add("hidden"); $("choiceArea").innerHTML = ""; }
+  $("gField").innerHTML = (game.field || []).map(id => {
+    const q = questionById(id);
+    return '<button class="qcard' + (q.shared ? " shared" : "") + '" data-q="' + id + '"' + (myTurn ? "" : " disabled") + '>' +
+      (q.shared || game.count === 4 ? '<span class="tag">' + (game.count === 4 ? "全員が回答" : "共有情報") + '</span><br>' : '') + esc(q.text) + '</button>';
+  }).join("") || '<div style="font-size:13px;">質問カードはもうありません。宣言で決着をつけよう！</div>';
+  $("gField").querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => askQuestion(Number(b.dataset.q), null)));
+  // ログ
+  const log = game.log || [];
+  $("gLog").innerHTML = log.map(ent => {
+    const q = questionById(ent.card);
+    let s = '<div class="ent"><span class="q">' + esc(pname(ent.asker)) + '：' + esc(q.text) + (ent.choice != null ? "（" + ent.choice + "を選択）" : "") + '</span>';
+    Object.keys(ent.answers || {}).forEach(pid => { s += '<div class="a">' + esc(pname(pid)) + ' → ' + esc(ent.answers[pid].text) + '</div>'; });
+    return s + '</div>';
+  }).join("") || '<div style="font-size:13px;">まだ質問がありません</div>';
+  $("gLog").scrollTop = $("gLog").scrollHeight;
+  // 自分のタイル・メモ
+  $("myTiles").innerHTML = tilesHTML(game.hands[myId] || []);
+  $("btnEndHost").classList.toggle("hidden", !isHost());
+  renderMemo(game);
+}
+
+/* ================= 結果画面 ================= */
+function renderResult(){
+  showScreen("result");
+  const game = R.game; if(!game) return;
+  const order = R.order || [];
+  if(game.draw){
+    $("resTitle").textContent = "🤝 引き分け";
+    $("resBody").innerHTML = game.count === 2 && !(game.rankings && game.rankings.length) ? "おたがい宣言が当たりませんでした" : "";
+  } else if(game.rankings && game.rankings.length){
+    $("resTitle").textContent = "🏆 " + esc(pname(game.rankings[0])) + "さんの勝ち！";
+    $("resBody").innerHTML = game.rankings.map((pid, i) =>
+      '<div class="rankRow">' + (i+1) + '位：' + esc(pname(pid)) + (game.status[pid] === "eliminated" ? '（脱落）' : '') + '</div>').join("");
+  } else { $("resTitle").textContent = "結果"; $("resBody").innerHTML = ""; }
+  let hh = "";
+  order.forEach(pid => { hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">' + esc(pname(pid)) + 'さんのタイル</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.hands[pid] || [], true) + '</div></div>'; });
+  if(game.center) hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">中央のタイル（ターゲット）</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.center, true) + '</div></div>';
+  $("resHands").innerHTML = hh;
+  $("btnBackLobby").classList.toggle("hidden", !isHost());
+}
+showScreen("entry");
+</script>
+</body>
+</html>
