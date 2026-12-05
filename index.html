@@ -66,6 +66,26 @@
   .big { font-size:18px; font-weight:bold; }
   .rankRow { padding:8px 4px; border-bottom:1px dashed #e8cf9f; font-size:15px; }
   label.radio { display:block; background:#fdf6e3; border:2px solid #e8cf9f; border-radius:10px; padding:9px 11px; margin:6px 0; font-size:14px; cursor:pointer; }
+  /* log split (人ごと) */
+  .logSplit { display:grid; grid-template-columns:1fr; gap:10px; }
+  @media (min-width:480px){ .logSplit.two { grid-template-columns:1fr 1fr; } }
+  .logPanel { background:#fffef9; border:1px solid #e8cf9f; border-radius:10px; padding:8px 10px; max-height:260px; overflow-y:auto; }
+  .logPanel h3 { margin:0 0 4px; font-size:13px; color:#b3541e; }
+  .logPanel .ent { border-bottom:1px dashed #e8cf9f; padding:5px 0; font-size:13px; line-height:1.5; }
+  .logPanel .ent:last-child { border-bottom:none; }
+  .logPanel .q { font-weight:bold; color:#1a5276; }
+  .logPanel .asker { font-size:11px; color:#a67c52; }
+  .logPanel .none { font-size:12px; color:#a67c52; }
+  .events { font-size:13px; margin-top:8px; line-height:1.6; }
+  /* 回答入力 */
+  .ansChip { display:inline-block; min-width:40px; text-align:center; padding:7px 6px; margin:3px 2px; font-size:14px; font-weight:bold; border-radius:8px; border:2px solid #aed6f1; background:#fff; color:#1a5276; cursor:pointer; user-select:none; }
+  .ansChip.sel { background:#3498db; color:#fff; border-color:#2471a3; }
+  input[type=number] { width:100%; padding:11px; font-size:16px; border:2px solid #e8cf9f; border-radius:10px; margin-bottom:8px; background:#fff; }
+  .progRow { font-size:13px; padding:3px 0; }
+  /* メモ v2 */
+  .memoGrid { display:grid; grid-template-columns:repeat(10, 1fr); gap:4px; align-items:stretch; }
+  .memoGrid .chip { min-width:0; padding:5px 0; font-size:13px; }
+  .memoGrid .chip.green { display:flex; align-items:center; justify-content:center; font-size:15px; }
 </style>
 </head>
 <body>
@@ -82,6 +102,10 @@
       <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:6px 0 2px;">メモの自動化（部屋を作る人の設定）</div>
       <label class="radio"><input type="radio" name="memoMode" value="A"> A：ログだけ自動（候補の消し込みは手動）</label>
       <label class="radio"><input type="radio" name="memoMode" value="B" checked> B：ログ＋直接わかる候補まで自動で消す</label>
+      <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:6px 0 2px;">回答モード（部屋を作る人の設定）</div>
+      <label class="radio"><input type="radio" name="answerMode" value="auto"> 自動：システムが即座に答える</label>
+      <label class="radio"><input type="radio" name="answerMode" value="manual_check" checked> 手動＋チェック：自分で答える（間違うと本人だけに警告）</label>
+      <label class="radio"><input type="radio" name="answerMode" value="manual"> 手動のみ：自分で答える（チェックなし）</label>
       <button id="btnCreate">部屋を作る</button>
       <input type="tel" id="inRoom" placeholder="部屋ID（4桁）" maxlength="4" inputmode="numeric">
       <button id="btnJoin" class="sub2">部屋に入る</button>
@@ -92,12 +116,13 @@
       <details class="help">
         <summary>📖 ルール（かんたん版）</summary>
         <p>数字タイル20枚（赤0〜4・6〜9、青0〜4・6〜9、緑5×2）を使います。自分のタイルは小さい順に自動で並びます（同数は赤が左）。</p>
-        <p>自分の番では、場の6枚の質問カードから1枚を選んで質問します。答えはシステムが自動で計算して全員に表示されます。使ったカードは山札から補充されます。</p>
+        <p>自分の番では、場の6枚の質問カードから1枚を選んで質問します。答えは部屋の「回答モード」設定によります（自動／手動＋チェック／手動のみ）。手動モードでは質問された人が自分で答え、全員の回答がそろうと一斉に公開されます。使ったカードは山札から補充されます。</p>
         <p><b>2人</b>：相手の5枚を当てる対戦。共有情報カードは2人とも答えます。宣言は自分の番に質問の代わりにでき、外れても次の番でまた宣言できます。先手が当てたら、後手にも宣言チャンスが1回あります（当てれば引き分け）。</p>
         <p><b>3人</b>：各自5枚＋中央に伏せた5枚がターゲット。質問は自分以外の2人が答え、共有カードは全員が答えます。</p>
         <p><b>4人</b>：各自4枚＋中央の伏せ4枚がターゲット。質問カードは19枚（中央系2枚を除く）で、すべての質問に全員が答えます。</p>
         <p><b>3〜4人の宣言</b>：自分の番でなくても、いつでも1人1回だけ宣言できます。外れたら脱落（質問には答え続けます）。当たった人から順位が決まります。</p>
         <p>メモは自分の端末だけに保存され、相手には見えません。</p>
+        <p><b>COM</b>：ロビーでホストがCOM（コンピュータ）を追加して空き枠を埋められます。強さは練習／普通／強いの3段階で、練習のCOMは相手を特定できても宣言しません。COMはホストの端末が操作するので、ホストが退出すると止まります。</p>
       </details>
     </div>
   </div>
@@ -109,6 +134,7 @@
       <div class="big" style="font-size:30px;letter-spacing:6px;" id="lobbyCode">----</div>
       <button id="btnShare" class="sub2">📤 招待を送る</button>
       <div id="lobbyMemo" style="font-size:13px;margin-top:6px;"></div>
+      <div id="lobbyAnswer" style="font-size:13px;margin-top:2px;"></div>
     </div>
     <div class="card">
       <h2>参加者（2〜4人）</h2>
@@ -117,6 +143,12 @@
         <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">メモ設定（ホスト）</div>
         <label class="radio"><input type="radio" name="memoModeLobby" value="A"> A：ログだけ自動</label>
         <label class="radio"><input type="radio" name="memoModeLobby" value="B"> B：ログ＋直接わかる候補まで自動</label>
+        <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">COM（コンピュータ）を追加</div>
+        <div class="row">
+          <select id="comLevelSel"><option value="practice">練習（弱い）</option><option value="normal" selected>普通</option><option value="strong">強い</option></select>
+          <button id="btnAddCom" class="sub2">🤖 COMを追加</button>
+        </div>
+        <div style="font-size:12px;color:#a67c52;">COMはホストの端末が操作します。空き枠をCOMで埋めて、人数がそろえば開始できます。</div>
         <button id="btnStart">ゲーム開始</button>
       </div>
       <div id="lobbyWait" class="center" style="font-size:13px;">ホストの開始を待っています…</div>
@@ -131,10 +163,9 @@
       <div id="gInfo" class="center" style="margin-top:8px;font-size:14px;"></div>
       <div id="gTarget" class="center" style="margin-top:6px;"></div>
     </div>
-    <div class="card" id="declCard">
-      <button id="btnDeclare" class="danger">🎯 宣言する</button>
-      <div id="declArea" class="hidden"></div>
-      <div id="declNotice" class="notice"></div>
+    <div class="card hidden" id="answerCard">
+      <h2>✍️ 回答</h2>
+      <div id="answerArea"></div>
     </div>
     <div class="card">
       <h2>質問カード（場）<span id="deckInfo" style="font-size:12px;color:#a67c52;"></span></h2>
@@ -142,18 +173,24 @@
       <div class="field" id="gField"></div>
     </div>
     <div class="card">
+      <h2>自分のタイル</h2>
+      <div class="tiles" id="myTiles"></div>
+      <button id="btnShare2" class="sub2">📤 招待を送る</button>
+      <button id="btnEndHost" class="sub2 hidden">ゲームを終了して結果へ（ホスト）</button>
+    </div>
+    <div class="card">
       <h2>📝 質問ログ</h2>
-      <div class="log" id="gLog"></div>
+      <div id="gLogPanels"></div>
+      <div class="events" id="gEvents"></div>
     </div>
     <div class="card">
       <h2>🗒 メモ（自分だけ）<span id="memoModeLbl" style="font-size:12px;color:#a67c52;"></span></h2>
       <div id="memoArea"></div>
     </div>
-    <div class="card">
-      <h2>自分のタイル</h2>
-      <div class="tiles" id="myTiles"></div>
-      <button id="btnShare2" class="sub2">📤 招待を送る</button>
-      <button id="btnEndHost" class="sub2 hidden">ゲームを終了して結果へ（ホスト）</button>
+    <div class="card" id="declCard">
+      <button id="btnDeclare" class="danger">🎯 宣言する</button>
+      <div id="declArea" class="hidden"></div>
+      <div id="declNotice" class="notice"></div>
     </div>
   </div>
 
@@ -345,9 +382,156 @@ function computeMemoB(opts){
   }
   return { offNum, offColor, confNum };
 }
+
+/* ================= COM（CPU）ロジック =================
+   COMは「自分の手札」と「ログに残った公開回答」だけから候補を絞る。
+   他人の実際の手札や中央タイルは見ない。 */
+function tileKey(t){ return t.c + t.n; }
+function handKey(hand){ return hand.map(tileKey).join(","); }
+function tilesMinus(tiles, hand){
+  const rest = tiles.slice();
+  (hand || []).forEach(t => {
+    const i = rest.findIndex(x => x.c === t.c && x.n === t.n);
+    if(i >= 0) rest.splice(i, 1);
+  });
+  return rest;
+}
+/* pool（タイル配列）から size 枚の手を全列挙（重複タイルは同一視して一意化） */
+function enumerateHands(pool, size){
+  const sorted = pool.slice().sort((a, b) => (tileKey(a) < tileKey(b) ? -1 : tileKey(a) > tileKey(b) ? 1 : 0));
+  const out = [], seen = {}, cur = [];
+  (function rec(start){
+    if(cur.length === size){
+      const h = sortHand(cur.slice());
+      const k = handKey(h);
+      if(!seen[k]){ seen[k] = 1; out.push(h); }
+      return;
+    }
+    for(let i = start; i < sorted.length; i++){
+      if(i > start && tileKey(sorted[i]) === tileKey(sorted[i-1])) continue;
+      cur.push(sorted[i]); rec(i + 1); cur.pop();
+    }
+  })(0);
+  return out;
+}
+function answerDataEq(x, y){
+  if(!x || !y || x.kind !== y.kind) return false;
+  if(x.kind === "value" || x.kind === "cmp") return x.value === y.value;
+  if(x.kind === "where") return JSON.stringify(x.positions) === JSON.stringify(y.positions);
+  if(x.kind === "ranges") return JSON.stringify(x.ranges) === JSON.stringify(y.ranges);
+  return false;
+}
+/* entries（ログ）のうち pid が答えた全回答と矛盾しない手を pool から列挙 */
+function playerCandidates(entries, pid, pool, size){
+  const ents = (entries || []).filter(ent => ent.answers && ent.answers[pid] && ent.answers[pid].data);
+  return enumerateHands(pool, size).filter(h => ents.every(ent =>
+    answerDataEq(computeAnswer(ent.card, h, ent.choice).data, ent.answers[pid].data)
+  ));
+}
+function groupCounts(hand){
+  const g = {};
+  hand.forEach(t => {
+    const tk = "t:" + tileKey(t), nk = "n:" + t.n, ck = "c:" + t.c;
+    g[tk] = (g[tk] || 0) + 1; g[nk] = (g[nk] || 0) + 1; g[ck] = (g[ck] || 0) + 1;
+  });
+  return g;
+}
+/* 3〜4人：中央タイルの候補。pool は「自分の手札を除いた残りタイル」。
+   各プレイヤーの候補手から、タイル種別・数字・色ごとの使用枚数の最小／最大を求め、
+   中央の手がその残り範囲に収まるものだけを残す（近似的な整合性チェック）。 */
+function centerCandidates(pool, size, perPlayerCands){
+  const lists = (perPlayerCands || []).filter(l => l && l.length);
+  const cands = enumerateHands(pool, size);
+  if(!lists.length) return cands;
+  const totals = groupCounts(pool);
+  const mins = lists.map(list => {
+    const mn = {};
+    list.forEach(h => { const gc = groupCounts(h); Object.keys(totals).forEach(k => { const v = gc[k] || 0; if(mn[k] === undefined || v < mn[k]) mn[k] = v; }); });
+    return mn;
+  });
+  const maxs = lists.map(list => {
+    const mx = {};
+    list.forEach(h => { const gc = groupCounts(h); Object.keys(totals).forEach(k => { const v = gc[k] || 0; if(mx[k] === undefined || v > mx[k]) mx[k] = v; }); });
+    return mx;
+  });
+  return cands.filter(h => {
+    const gc = groupCounts(h);
+    return Object.keys(totals).every(k => {
+      let sumMin = 0, sumMax = 0;
+      for(let i = 0; i < lists.length; i++){ sumMin += mins[i][k] || 0; sumMax += maxs[i][k] || 0; }
+      const v = gc[k] || 0;
+      return v <= totals[k] - sumMin && v >= totals[k] - sumMax;
+    });
+  });
+}
+function sampleCands(cands){
+  const MAX = 2000;
+  if(cands.length <= MAX) return cands;
+  const step = cands.length / MAX, out = [];
+  for(let i = 0; i < MAX; i++) out.push(cands[Math.floor(i * step)]);
+  return out;
+}
+/* 質問（card, choice）に対する候補の「期待残存割合」（小さいほどよく絞れる） */
+function expectedFraction(cands, cardId, choice){
+  if(!cands || !cands.length) return 0;
+  const sample = sampleCands(cands);
+  const parts = {};
+  sample.forEach(h => { const a = computeAnswer(cardId, h, choice); parts[a.text] = (parts[a.text] || 0) + 1; });
+  let s = 0; const n = sample.length;
+  Object.keys(parts).forEach(k => { s += parts[k] * parts[k]; });
+  return s / (n * n);
+}
+/* COMの行動決定。
+   opts: { level:"practice"|"normal"|"strong", targetCands, field:[cardId],
+           candsByPid:{pid:[hands]}, respondentsFor:(cardId)=>[pid], rng }
+   戻り値: {type:"declare", hand} | {type:"ask", card, choice} | {type:"none"} */
+function comDecideAction(opts){
+  const level = opts.level || "normal";
+  const rng = opts.rng || Math.random;
+  const field = opts.field || [];
+  const target = opts.targetCands || [];
+  if(level !== "practice" && target.length === 1) return { type:"declare", hand: target[0] };
+  if(!field.length){
+    // 場が尽きたら、特定できていなくても最有力候補で宣言する（練習は宣言しない）
+    if(level !== "practice" && target.length > 1) return { type:"declare", hand: target[0] };
+    return { type:"none" };
+  }
+  if(level === "practice"){
+    const card = field[Math.floor(rng() * field.length)];
+    const q = questionById(card);
+    const choice = q && q.orChoice ? q.orChoice[Math.floor(rng() * q.orChoice.length)] : null;
+    return { type:"ask", card: card, choice: choice };
+  }
+  const actions = [];
+  field.forEach(id => {
+    const q = questionById(id);
+    if(q && q.orChoice) q.orChoice.forEach(ch => actions.push({ card:id, choice:ch }));
+    else actions.push({ card:id, choice:null });
+  });
+  const scored = actions.map(a => {
+    let score = 0;
+    const resp = opts.respondentsFor ? opts.respondentsFor(a.card) : [];
+    (resp || []).forEach(pid => {
+      const cands = (opts.candsByPid || {})[pid];
+      if(cands && cands.length) score += expectedFraction(cands, a.card, a.choice);
+    });
+    return { card:a.card, choice:a.choice, score:score };
+  });
+  scored.sort((x, y) => x.score - y.score);
+  if(level === "strong"){
+    const best = scored[0].score;
+    const ties = scored.filter(s => Math.abs(s.score - best) < 1e-12);
+    const pick = ties[Math.floor(rng() * ties.length)];
+    return { type:"ask", card:pick.card, choice:pick.choice };
+  }
+  // 普通：上位3つからランダム（最適ではないが、そこそこ絞れる質問を選ぶ）
+  const top = scored.slice(0, 3);
+  const pick = top[Math.floor(rng() * top.length)];
+  return { type:"ask", card:pick.card, choice:pick.choice };
+}
 /* ===PURE END=== */
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { buildTiles, sortHand, QUESTIONS, questionById, deckFor, computeAnswer, judgeDeclaration, computeMemoB, tileStr, handStr };
+  module.exports = { buildTiles, sortHand, QUESTIONS, questionById, deckFor, computeAnswer, judgeDeclaration, computeMemoB, tileStr, handStr, tileKey, handKey, tilesMinus, enumerateHands, playerCandidates, centerCandidates, expectedFraction, comDecideAction, answerDataEq };
 }
 </script>
 <script>
@@ -390,10 +574,24 @@ function attachRoom(code){
   localStorage.setItem("tagiron_room", code);
   roomRef = db.ref("tagironRooms/" + code);
   roomRef.child("players/" + myId).onDisconnect().remove();
-  roomRef.on("value", snap => { R = snap.val(); onRoomUpdate(); });
+  roomRef.on("value", snap => {
+    R = snap.val();
+    // order に自分がいるのに players に自分の名前がない場合は補う（名前が「？」になるのを防ぐ）
+    if(R && myName && (R.order || []).includes(myId) && !(R.players && R.players[myId])){
+      roomRef.child("players/" + myId).set({ name: myName });
+    }
+    onRoomUpdate();
+  });
 }
 function leaveRoom(){
-  if(roomRef){ roomRef.child("players/" + myId).remove(); roomRef.off(); }
+  if(roomRef){
+    // ホストが退出するときは、COMも一緒に外す（COMはホストの端末が操作するため）
+    if(R && R.host === myId && R.players){
+      Object.keys(R.players).forEach(pid => { if(R.players[pid].isCom) roomRef.child("players/" + pid).remove(); });
+      if(R.order) roomRef.child("order").set(R.order.filter(pid => !(R.players[pid] && R.players[pid].isCom)));
+    }
+    roomRef.child("players/" + myId).remove(); roomRef.off();
+  }
   localStorage.removeItem("tagiron_room");
   roomCode = ""; R = null; roomRef = null;
   showScreen("entry");
@@ -413,9 +611,10 @@ $("btnCreate").onclick = () => {
   myName = $("inName").value.trim(); if(!myName) return $("entryNotice").textContent = "ニックネームを入れてね";
   localStorage.setItem("tagiron_name", myName);
   const memoMode = document.querySelector('input[name="memoMode"]:checked').value;
+  const answerMode = document.querySelector('input[name="answerMode"]:checked').value;
   const code = String(Math.floor(1000 + Math.random()*9000));
   db.ref("tagironRooms/" + code).set({
-    host: myId, phase:"lobby", memoMode: memoMode,
+    host: myId, phase:"lobby", memoMode: memoMode, answerMode: answerMode,
     players: { [myId]: { name: myName } }, order: [myId], game: null
   }).then(() => attachRoom(code));
 };
@@ -439,6 +638,32 @@ document.querySelectorAll('input[name="memoModeLobby"]').forEach(r => {
   r.addEventListener("change", () => { if(R && R.host === myId) roomRef.update({ memoMode: r.value }); });
 });
 $("btnStart").onclick = () => { if(R && R.host === myId) startGame(); };
+
+/* ================= COM追加・削除（ロビー、ホストのみ） ================= */
+const COM_LEVEL_NAME = { practice:"練習", normal:"普通", strong:"強い" };
+function addCom(){
+  if(!R || R.phase !== "lobby" || !isHost()) return;
+  const order = R.order || [];
+  if(order.length >= 4) return;
+  const level = ($("comLevelSel") || {}).value || "normal";
+  const base = "COM（" + (COM_LEVEL_NAME[level] || "普通") + "）";
+  let name = base, k = 2;
+  const names = order.map(pid => pname(pid));
+  while(names.includes(name)){ name = base + "・" + k; k++; }
+  const cid = "com" + Math.random().toString(36).slice(2, 9);
+  const upd = {};
+  upd["players/" + cid] = { name: name, isCom: true, comLevel: level };
+  upd["order"] = order.concat([cid]);
+  roomRef.update(upd);
+}
+function removeCom(cid){
+  if(!R || R.phase !== "lobby" || !isHost()) return;
+  const upd = {};
+  upd["players/" + cid] = null;
+  upd["order"] = (R.order || []).filter(p => p !== cid);
+  roomRef.update(upd);
+}
+$("btnAddCom").onclick = addCom;
 $("btnBackLobby").onclick = () => { if(R && R.host === myId) roomRef.update({ phase:"lobby", game:null }); };
 
 function showScreen(name){
@@ -449,8 +674,13 @@ function onRoomUpdate(){
   if(R.phase === "lobby") renderLobby();
   else if(R.phase === "playing") renderGame();
   else if(R.phase === "result") renderResult();
+  maybeDriveCom();
 }
-function pname(pid){ return (R.players && R.players[pid] && R.players[pid].name) || "？"; }
+function pname(pid){
+  const n = (R.players && R.players[pid] && R.players[pid].name) || (R.game && R.game.names && R.game.names[pid]);
+  return n || "プレイヤー";
+}
+const ANSWER_MODE_LBL = { auto:"自動", manual_check:"手動＋チェック", manual:"手動のみ" };
 function isHost(){ return R && R.host === myId; }
 
 /* ================= ロビー ================= */
@@ -458,14 +688,18 @@ function renderLobby(){
   showScreen("lobby");
   $("lobbyCode").textContent = roomCode;
   $("lobbyMemo").textContent = "メモ設定：" + (R.memoMode === "B" ? "B（ログ＋直接わかる候補まで自動）" : "A（ログだけ自動）");
+  $("lobbyAnswer").textContent = "回答モード：" + (ANSWER_MODE_LBL[R.answerMode] || "自動");
   const order = R.order || [];
-  $("lobbyPlayers").innerHTML = order.map(pid =>
-    '<span class="pchip">' + esc(pname(pid)) + (pid === R.host ? '<span class="badge">ホスト</span>' : '') + (pid === myId ? '<span class="badge">あなた</span>' : '') + '</span>'
-  ).join("");
   const host = isHost();
+  $("lobbyPlayers").innerHTML = order.map(pid => {
+    const pl = (R.players || {})[pid] || {};
+    return '<span class="pchip">' + (pl.isCom ? '🤖 ' : '') + esc(pname(pid)) + (pid === R.host ? '<span class="badge">ホスト</span>' : '') + (pid === myId ? '<span class="badge">あなた</span>' : '') + (pl.isCom && host ? '<span class="badge" data-rmcom="' + pid + '" style="cursor:pointer;">✕外す</span>' : '') + '</span>';
+  }).join("");
+  $("lobbyPlayers").querySelectorAll("[data-rmcom]").forEach(el => el.addEventListener("click", () => removeCom(el.dataset.rmcom)));
   $("lobbyHostCtl").classList.toggle("hidden", !host);
   $("lobbyWait").classList.toggle("hidden", host);
   document.querySelectorAll('input[name="memoModeLobby"]').forEach(r => { r.checked = (r.value === (R.memoMode || "B")); });
+  if($("btnAddCom")) $("btnAddCom").disabled = order.length >= 4;
   $("btnStart").disabled = order.length < 2 || order.length > 4;
   $("btnStart").textContent = order.length < 2 ? "ゲーム開始（2人以上で開始できます）" : "ゲーム開始（" + order.length + "人）";
 }
@@ -474,6 +708,11 @@ function renderLobby(){
 function startGame(){
   const order = (R.order || []).slice();
   const count = order.length;
+  if(count < 2 || count > 4) return; // 1人では開始できない
+  const names = {};
+  order.forEach(pid => { names[pid] = (R.players && R.players[pid] && R.players[pid].name) || "プレイヤー"; });
+  const coms = {};
+  order.forEach(pid => { const pl = (R.players || {})[pid]; if(pl && pl.isCom) coms[pid] = pl.comLevel || "normal"; });
   const tiles = shuffle(buildTiles());
   const handSize = count === 4 ? 4 : 5;
   const hands = {}, status = {};
@@ -482,7 +721,7 @@ function startGame(){
   const center = count >= 3 ? sortHand(rest.slice(0, handSize)) : null;
   const deckIds = shuffle(deckFor(count));
   const game = {
-    gameId: Date.now(), count: count, handSize: handSize,
+    gameId: Date.now(), count: count, handSize: handSize, names: names, coms: coms,
     turn: order[0], startPlayer: order[0],
     hands: hands, center: center,
     field: deckIds.slice(0, 6), deck: deckIds.slice(6),
@@ -517,28 +756,95 @@ function nextActivePid(game, fromPid){
   return fromPid;
 }
 function askQuestion(cardId, choice){
-  const game = R.game; if(!game || game.pendingDecl || game.finalChance) return;
+  const game = R.game; if(!game || game.pendingDecl || game.finalChance || game.pending) return;
   if(game.turn !== myId || game.status[myId] !== "active") return;
   const card = questionById(cardId); if(!card) return;
   if(card.orChoice && choice == null){
     pendingChoiceCard = cardId; renderGame(); return;
   }
   pendingChoiceCard = null;
+  doAskQuestion(myId, cardId, choice);
+}
+/* 質問の実行本体（actorPid の手番として処理する。人間は askQuestion 経由、COMはホストが直接呼ぶ） */
+function doAskQuestion(actorPid, cardId, choice){
+  const game = R.game; if(!game || game.pendingDecl || game.finalChance || game.pending) return;
+  if(game.turn !== actorPid || game.status[actorPid] !== "active") return;
+  const card = questionById(cardId); if(!card) return;
   const g = JSON.parse(JSON.stringify(game));
+  if((R.answerMode || "auto") !== "auto"){
+    // 手動モード：回答フェイズに入る（カードの消費・ターン交代は全員の回答がそろってから）
+    g.pending = {
+      id: Date.now(), asker: actorPid, card: cardId, choice: (choice == null ? null : choice),
+      respondents: respondentsFor(g, card, actorPid), answers: {}
+    };
+    roomRef.child("game").set(g);
+    return;
+  }
   const answers = {};
-  respondentsFor(g, card, myId).forEach(pid => { answers[pid] = computeAnswer(cardId, g.hands[pid], choice); });
+  respondentsFor(g, card, actorPid).forEach(pid => { answers[pid] = computeAnswer(cardId, g.hands[pid], choice); });
   if(!Array.isArray(g.log)) g.log = [];
-  g.log.push({ asker: myId, card: cardId, choice: (choice == null ? null : choice), answers: answers });
+  g.log.push({ asker: actorPid, card: cardId, choice: (choice == null ? null : choice), answers: answers });
   g.field = g.field.filter(id => id !== cardId);
   if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
   g.lastDecl = null;
   if(g.count === 2){
     if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true); return; }
-    g.turn = (R.order.filter(p => p !== myId)[0]);
+    g.turn = (R.order.filter(p => p !== actorPid)[0]);
   } else {
-    g.turn = nextActivePid(g, myId);
+    g.turn = nextActivePid(g, actorPid);
   }
   roomRef.child("game").set(g);
+}
+
+/* ================= 回答フェイズ（手動モード） ================= */
+function allAnswered(pend){
+  if(!pend || !pend.respondents) return false;
+  return pend.respondents.every(p => pend.answers && pend.answers[p]);
+}
+/* 全員の回答がそろったら、ログに記録してターンを進める（複数端末から呼ばれても1回だけ実行） */
+function tryCompletePending(){
+  const game = R && R.game;
+  if(!game || !game.pending || !allAnswered(game.pending)) return;
+  roomRef.child("game/pending").transaction(cur => {
+    if(!cur || cur.completing) return; // abort
+    cur.completing = true;
+    return cur;
+  }, (err, committed) => {
+    if(!committed) return;
+    roomRef.child("game").once("value").then(snap => {
+      const g = snap.val();
+      if(!g || !g.pending) return;
+      if(!allAnswered(g.pending)){ roomRef.child("game/pending/completing").set(false); return; }
+      finalizePending(g);
+    });
+  });
+}
+function finalizePending(g){
+  const pend = g.pending;
+  if(!Array.isArray(g.log)) g.log = [];
+  g.log.push({ asker: pend.asker, card: pend.card, choice: (pend.choice == null ? null : pend.choice), answers: pend.answers || {} });
+  g.pending = null;
+  g.field = (g.field || []).filter(id => id !== pend.card);
+  if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
+  g.lastDecl = null;
+  if(g.count === 2){
+    if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true); return; }
+    g.turn = (R.order.filter(p => p !== pend.asker)[0]);
+  } else {
+    g.turn = nextActivePid(g, pend.asker);
+  }
+  roomRef.child("game").set(g);
+}
+/* ホストの安全弁：未回答分を正解で埋めて進める */
+function hostAutoAnswer(){
+  const game = R.game; if(!game || !game.pending || !isHost()) return;
+  const pend = JSON.parse(JSON.stringify(game.pending));
+  let changed = false;
+  pend.respondents.forEach(pid => {
+    if(!pend.answers[pid]){ pend.answers[pid] = computeAnswer(pend.card, game.hands[pid], pend.choice); changed = true; }
+  });
+  if(!changed) return;
+  roomRef.child("game/pending").set(pend).then(() => tryCompletePending());
 }
 </script>
 <script>
@@ -546,6 +852,7 @@ function askQuestion(cardId, choice){
 /* ================= 宣言 ================= */
 function canDeclare(game){
   if(!game || game.status[myId] !== "active") return false;
+  if(game.pending) return false;
   if(game.count === 2){
     if(game.finalChance) return game.finalChance === myId;
     return game.turn === myId && !game.pendingDecl;
@@ -588,57 +895,67 @@ function submitDeclaration(){
   for(let i=0;i<size;i++){
     guess.push({ n: parseInt($("declN" + i).value, 10), c: $("declC" + i).value });
   }
+  showDeclare = false;
+  submitDeclarationFor(myId, guess);
+}
+/* 宣言の実行本体（pid の宣言として処理する。COMはホストが直接呼ぶ） */
+function submitDeclarationFor(pid, guess){
+  const game = R.game; if(!game) return;
   const g = JSON.parse(JSON.stringify(game));
   if(!Array.isArray(g.log)) g.log = [];
   if(g.count === 2){
-    const opp = R.order.filter(p => p !== myId)[0];
+    const opp = R.order.filter(p => p !== pid)[0];
     const ok = judgeDeclaration(guess, g.hands[opp]);
-    showDeclare = false;
-    if(g.finalChance === myId){
+    g.log.push({ type:"decl", pid: pid, correct: ok });
+    if(g.finalChance === pid){
       if(ok){ finishGame(g, [], true); }
-      else { finishGame(g, [g.startPlayer, myId], false); }
+      else { finishGame(g, [g.startPlayer, pid], false); }
       return;
     }
     if(ok){
-      if(myId === g.startPlayer){
+      if(pid === g.startPlayer){
         g.finalChance = opp; g.turn = opp;
-        g.lastDecl = { pid: myId, correct: true, finalPending: true };
+        g.lastDecl = { pid: pid, correct: true, finalPending: true };
         roomRef.child("game").set(g);
       } else {
-        finishGame(g, [myId, opp], false);
+        finishGame(g, [pid, opp], false);
       }
       return;
     }
-    g.lastDecl = { pid: myId, correct: false };
+    g.lastDecl = { pid: pid, correct: false };
     g.turn = opp;
     roomRef.child("game").set(g);
     return;
   }
   // 3〜4人：中央がターゲット
   const ok = judgeDeclaration(guess, g.center);
+  g.log.push({ type:"decl", pid: pid, correct: ok });
   if(!g.declared) g.declared = {};
-  g.declared[myId] = true;
+  g.declared[pid] = true;
   g.pendingDecl = null;
-  showDeclare = false;
   if(ok){
-    g.status[myId] = "finished";
+    g.status[pid] = "finished";
     if(!Array.isArray(g.finishOrder)) g.finishOrder = [];
-    g.finishOrder.push(myId);
-    g.lastDecl = { pid: myId, correct: true };
+    g.finishOrder.push(pid);
+    g.lastDecl = { pid: pid, correct: true };
   } else {
-    g.status[myId] = "eliminated";
+    g.status[pid] = "eliminated";
     if(!Array.isArray(g.elimOrder)) g.elimOrder = [];
-    g.elimOrder.push(myId);
-    g.lastDecl = { pid: myId, correct: false };
+    g.elimOrder.push(pid);
+    g.lastDecl = { pid: pid, correct: false };
   }
-  if(g.turn === myId && g.status[myId] !== "active") g.turn = nextActivePid(g, myId);
+  if(g.turn === pid && g.status[pid] !== "active") g.turn = nextActivePid(g, pid);
   if(centerShouldEnd(g)){ finishGame(g, buildRankings(g), false); return; }
   roomRef.child("game").set(g);
 }
 function passFinalChance(){
-  const game = R.game; if(!game || game.finalChance !== myId) return;
+  if(!R || !R.game || R.game.finalChance !== myId) return;
+  passFinalChanceFor(myId);
+}
+function passFinalChanceFor(pid){
+  const game = R.game; if(!game || game.finalChance !== pid) return;
   const g = JSON.parse(JSON.stringify(game));
-  finishGame(g, [g.startPlayer, myId], false);
+  finishGame(g, [g.startPlayer, pid], false);
 }
 $("btnDeclare").onclick = openDeclare;
 $("btnEndHost").onclick = () => {
@@ -648,19 +965,31 @@ $("btnEndHost").onclick = () => {
   else { finishGame(g, buildRankings(g), false); }
 };
 
-/* ================= メモ（localStorageのみ） ================= */
+/* ================= メモ（localStorageのみ） =================
+   データモデル: memo.crossTile[pos] = 消し込んだタイルキーの配列（例 "r3","b0","g5"）。
+   モードBの自動消し込みは computeMemoB の offNum/offColor/confNum をチップに重ねて表示する。 */
 function memoKey(game){ return "tagiron_memo_" + roomCode + "_" + game.gameId + "_" + myId; }
 function loadMemo(game){
   try { memo = JSON.parse(localStorage.getItem(memoKey(game))) || null; } catch(e){ memo = null; }
-  if(!memo) memo = { crossNum:{}, crossCol:{}, confNum:{}, confCol:{} };
+  if(!memo) memo = { crossNum:{}, crossCol:{}, confNum:{}, confCol:{}, crossTile:{} };
+  if(!memo.crossTile) memo.crossTile = {};
 }
 function saveMemo(game){ localStorage.setItem(memoKey(game), JSON.stringify(memo)); }
-function toggleMemo(game, pos, kind, val){
-  const store = kind === "num" ? memo.crossNum : memo.crossCol;
-  const arr = store[pos] || [];
-  const i = arr.indexOf(val);
-  if(i >= 0) arr.splice(i, 1); else arr.push(val);
-  store[pos] = arr; saveMemo(game); renderGame();
+function toggleMemoTile(game, pos, key){
+  if(!memo.crossTile) memo.crossTile = {};
+  const arr = memo.crossTile[pos] || [];
+  const i = arr.indexOf(key);
+  if(i >= 0) arr.splice(i, 1); else arr.push(key);
+  memo.crossTile[pos] = arr; saveMemo(game); renderGame();
+}
+function memoChip(p, c, n, crossT, autoN, autoC, confN, row){
+  const key = c + n;
+  const isAutoOff = autoN.includes(n) || autoC.includes(c);
+  let cls = "chip n" + c;
+  if(isAutoOff) cls += " autoOff"; else if(crossT.includes(key)) cls += " off";
+  if(confN === n && !isAutoOff) cls += " conf";
+  const style = c === "g" ? "grid-column:6;grid-row:1 / span 2;" : "grid-column:" + (n + 1) + ";grid-row:" + row + ";";
+  return '<span class="' + cls + (c === "g" ? " green" : "") + '" style="' + style + '" data-memo="' + p + ':' + key + '">' + n + '</span>';
 }
 function renderMemo(game){
   const size = game.handSize;
@@ -670,49 +999,172 @@ function renderMemo(game){
     const opp = game.count === 2 ? R.order.filter(p => p !== myId)[0] : null;
     auto = computeMemoB({ mode: game.count === 2 ? 2 : 3, targetSize: size, ownTiles: game.hands[myId] || [], entries: game.log || [], oppId: opp });
   }
+  if(!memo.crossTile) memo.crossTile = {};
+  const nums = [0,1,2,3,4,6,7,8,9];
   let html = "";
   for(let p=0;p<size;p++){
-    const crossN = (memo.crossNum[p] || []), crossC = (memo.crossCol[p] || []);
+    const crossT = memo.crossTile[p] || [];
     const autoN = auto ? auto.offNum[p] : [], autoC = auto ? auto.offColor[p] : [];
-    const confN = (memo.confNum[p] != null && memo.confNum[p] !== "") ? Number(memo.confNum[p]) : (auto ? auto.confNum[p] : null);
-    let confC = memo.confCol[p] || "";
-    if(!confC && autoC.length === 2) confC = ["r","b","g"].filter(c => !autoC.includes(c))[0];
-    html += '<div class="memoPos"><div class="ttl">' + (p+1) + '番目' + (confN != null ? '　数字確定：' + confN : '') + (confC ? '　色確定：' + COLOR_NAME[confC] : '') + '</div><div class="chips">';
-    for(let n=0;n<=9;n++){
-      let cls = "chip num";
-      if(autoN.includes(n)) cls += " autoOff"; else if(crossN.includes(n)) cls += " off";
-      if(confN === n) cls += " conf";
-      html += '<span class="' + cls + '" data-memo="num:' + p + ':' + n + '">' + n + '</span>';
-    }
-    html += '</div><div class="chips">';
-    [["r","赤"],["b","青"],["g","緑"]].forEach(([c, nm]) => {
-      let cls = "chip n" + c;
-      if(autoC.includes(c)) cls += " autoOff"; else if(crossC.includes(c)) cls += " off";
-      if(confC === c) cls += " conf";
-      html += '<span class="' + cls + '" data-memo="col:' + p + ':' + c + '">' + nm + '</span>';
-    });
-    html += '</div><div style="font-size:12px;">確定：数字 <select data-conf="num:' + p + '"><option value="">−</option>';
-    for(let n=0;n<=9;n++) html += '<option value="' + n + '"' + (memo.confNum[p] === n || memo.confNum[p] === String(n) ? " selected" : "") + '>' + n + '</option>';
-    html += '</select> 色 <select data-conf="col:' + p + '"><option value="">−</option>';
-    [["r","赤"],["b","青"],["g","緑"]].forEach(([c, nm]) => { html += '<option value="' + c + '"' + (memo.confCol[p] === c ? " selected" : "") + '>' + nm + '</option>'; });
-    html += '</select></div></div>';
+    const confN = auto ? auto.confNum[p] : null;
+    html += '<div class="memoPos"><div class="ttl">' + (p+1) + '番目' + (confN != null ? '　数字は ' + confN + ' のはず（自動）' : '') + '</div><div class="memoGrid">';
+    nums.forEach(n => { html += memoChip(p, "r", n, crossT, autoN, autoC, confN, 1); });
+    html += memoChip(p, "g", 5, crossT, autoN, autoC, confN, 0);
+    nums.forEach(n => { html += memoChip(p, "b", n, crossT, autoN, autoC, confN, 2); });
+    html += '</div></div>';
   }
   $("memoArea").innerHTML = html;
   $("memoArea").querySelectorAll("[data-memo]").forEach(el => {
     el.addEventListener("click", () => {
-      const [kind, pos, val] = el.dataset.memo.split(":");
       if(el.classList.contains("autoOff")) return;
-      toggleMemo(game, Number(pos), kind, kind === "num" ? Number(val) : val);
+      const [pos, key] = el.dataset.memo.split(":");
+      toggleMemoTile(game, Number(pos), key);
     });
   });
-  $("memoArea").querySelectorAll("[data-conf]").forEach(el => {
-    el.addEventListener("change", () => {
-      const [kind, pos] = el.dataset.conf.split(":");
-      if(kind === "num") memo.confNum[pos] = el.value === "" ? "" : Number(el.value);
-      else memo.confCol[pos] = el.value;
-      saveMemo(game); renderGame();
-    });
+}
+
+/* ================= 回答入力（手動モード） ================= */
+let ansDraft = { key:null, num:"", positions:[], cmp:null };
+let ansWarn = false, ansWarnAnswer = null, ansNotice = "";
+function answersEqual(a, b){
+  if(!a || !b || !a.data || !b.data) return false;
+  const x = a.data, y = b.data;
+  if(x.kind !== y.kind) return false;
+  if(x.kind === "value" || x.kind === "cmp") return x.value === y.value;
+  if(x.kind === "where") return JSON.stringify(x.positions) === JSON.stringify(y.positions);
+  if(x.kind === "ranges") return JSON.stringify(x.ranges) === JSON.stringify(y.ranges);
+  return a.text === b.text;
+}
+/* 入力中の下書きから、ログに残す回答オブジェクト（computeAnswer と同じ data 形）を組み立てる */
+function buildSubmittedAnswer(q, hand, choice, draft){
+  const correct = computeAnswer(q.id, hand, choice);
+  const kind = correct.data.kind;
+  if(kind === "value"){
+    const v = parseInt(draft.num, 10);
+    if(isNaN(v)) return null;
+    return { text: String(v), data: Object.assign({}, correct.data, { value: v }) };
+  }
+  if(kind === "cmp"){
+    if(!draft.cmp) return null;
+    return { text: draft.cmp, data: { kind:"cmp", value: draft.cmp, metric: q.key } };
+  }
+  if(kind === "where"){
+    const pos = draft.positions.slice().sort((a,b) => a-b);
+    return { text: fmtWhere(pos), data: { kind:"where", num: correct.data.num, positions: pos } };
+  }
+  if(kind === "ranges"){
+    const rs = draft.positions.slice().sort((a,b) => a-b).map(i => [i, i+1]);
+    return { text: fmtRanges(rs), data: { kind:"ranges", ranges: rs, metric: q.key } };
+  }
+  return null;
+}
+function submitAnswerFor(pid, ans){
+  roomRef.child("game/pending").transaction(cur => {
+    if(!cur) return cur;
+    if(!cur.answers) cur.answers = {};
+    if(cur.answers[pid]) return cur;
+    cur.answers[pid] = ans;
+    return cur;
+  }, (err, committed) => {
+    if(pid === myId){ ansWarn = false; ansWarnAnswer = null; }
+    if(committed) tryCompletePending();
+    if(R) renderGame();
   });
+}
+function doSubmitAnswer(ans){ submitAnswerFor(myId, ans); }
+function submitMyAnswer(){
+  const game = R.game; if(!game || !game.pending) return;
+  const pend = game.pending;
+  if(!pend.respondents.includes(myId) || (pend.answers && pend.answers[myId])) return;
+  const q = questionById(pend.card); if(!q) return;
+  if(ansDraft.key !== pend.id) ansDraft = { key: pend.id, num:"", positions:[], cmp:null };
+  const ans = buildSubmittedAnswer(q, game.hands[myId], pend.choice, ansDraft);
+  if(!ans){ ansNotice = "答えを入力してね"; renderGame(); return; }
+  ansNotice = "";
+  if((R.answerMode || "auto") === "manual_check"){
+    const correct = computeAnswer(pend.card, game.hands[myId], pend.choice);
+    if(!answersEqual(ans, correct)){ ansWarn = true; ansWarnAnswer = ans; renderGame(); return; }
+  }
+  doSubmitAnswer(ans);
+}
+function renderAnswerArea(game){
+  const cardEl = $("answerCard"), area = $("answerArea");
+  const pend = game.pending;
+  if(!pend){ cardEl.classList.add("hidden"); area.innerHTML = ""; return; }
+  cardEl.classList.remove("hidden");
+  const q = questionById(pend.card);
+  const answers = pend.answers || {};
+  if(ansDraft.key !== pend.id){ ansDraft = { key: pend.id, num:"", positions:[], cmp:null }; ansWarn = false; ansWarnAnswer = null; ansNotice = ""; }
+  let html = '<div style="font-size:14px;font-weight:bold;">' + esc(pname(pend.asker)) + 'さんの質問：' + esc(q ? q.text : "") + (pend.choice != null ? "（" + pend.choice + "を選択）" : "") + '</div>';
+  html += '<div style="margin:6px 0;">' + pend.respondents.map(pid =>
+    '<div class="progRow">' + (answers[pid] ? "✅" : "⏳") + ' ' + esc(pname(pid)) + (answers[pid] ? " 回答済み" : " 回答待ち") + '</div>').join("") + '</div>';
+  const mine = pend.respondents.includes(myId);
+  if(mine && !answers[myId]){
+    const kind = computeAnswer(pend.card, game.hands[myId], pend.choice).data.kind;
+    if(ansWarn){
+      html += '<div class="warn" style="margin-top:6px;">⚠️ 本当？もう一度確認してみて<div class="row" style="margin-top:6px;"><button id="btnAnsFix" class="sub2">直す</button><button id="btnAnsForce" class="danger">このまま送る</button></div></div>';
+    } else {
+      html += '<div style="font-size:13px;font-weight:bold;color:#b3541e;">あなたの答えを入力してね（自分のタイルを見て答えてね）</div>';
+      if(kind === "value"){
+        html += '<input type="number" id="ansNum" inputmode="numeric" placeholder="数字で答えてね" value="' + esc(ansDraft.num) + '">';
+      } else if(kind === "cmp"){
+        html += '<div class="row">' + ["5以上","4以下"].map(v => '<button data-cmp="' + v + '"' + (ansDraft.cmp === v ? "" : ' class="sub2"') + '>' + v + '</button>').join("") + '</div>';
+      } else if(kind === "where"){
+        html += '<div>' + Array.from({length: game.handSize}, (_,i) => i+1).map(p =>
+          '<span class="ansChip' + (ansDraft.positions.includes(p) ? " sel" : "") + '" data-anspos="' + p + '">' + p + '番目</span>').join("") + '</div><div style="font-size:12px;color:#a67c52;">該当なしのときは、何も選ばずに送ってね</div>';
+      } else if(kind === "ranges"){
+        html += '<div>' + Array.from({length: game.handSize - 1}, (_,i) => i+1).map(p =>
+          '<span class="ansChip' + (ansDraft.positions.includes(p) ? " sel" : "") + '" data-anspos="' + p + '">' + p + '〜' + (p+1) + '番目</span>').join("") + '</div><div style="font-size:12px;color:#a67c52;">該当なしのときは、何も選ばずに送ってね</div>';
+      }
+      if(ansNotice) html += '<div class="notice">' + esc(ansNotice) + '</div>';
+      html += '<button id="btnAnsSubmit">回答を送る</button>';
+    }
+  } else if(mine && answers[myId]){
+    html += '<div style="font-size:13px;">✅ あなたは回答済みです。全員の回答がそろうと一斉に公開されます。</div>';
+  } else {
+    html += '<div style="font-size:13px;">みんなの回答を待っています…</div>';
+  }
+  if(isHost() && !allAnswered(pend)) html += '<button id="btnAnsAuto" class="sub2">自動回答で進める（ホスト）</button>';
+  area.innerHTML = html;
+  const numEl = $("ansNum");
+  if(numEl) numEl.addEventListener("input", () => { ansDraft.num = numEl.value; });
+  area.querySelectorAll("[data-cmp]").forEach(b => b.addEventListener("click", () => { ansDraft.cmp = b.dataset.cmp; renderGame(); }));
+  area.querySelectorAll("[data-anspos]").forEach(el => el.addEventListener("click", () => {
+    const p = Number(el.dataset.anspos);
+    const i = ansDraft.positions.indexOf(p);
+    if(i >= 0) ansDraft.positions.splice(i, 1); else ansDraft.positions.push(p);
+    el.classList.toggle("sel", ansDraft.positions.includes(p));
+  }));
+  if($("btnAnsSubmit")) $("btnAnsSubmit").onclick = submitMyAnswer;
+  if($("btnAnsFix")) $("btnAnsFix").onclick = () => { ansWarn = false; renderGame(); };
+  if($("btnAnsForce")) $("btnAnsForce").onclick = () => { const a = ansWarnAnswer; ansWarn = false; ansWarnAnswer = null; if(a) doSubmitAnswer(a); };
+  if($("btnAnsAuto")) $("btnAnsAuto").onclick = hostAutoAnswer;
+}
+
+/* ================= 質問ログ（答えた人ごとに分割） ================= */
+function renderLogPanels(game){
+  const order = R.order || [];
+  const log = game.log || [];
+  const qa = log.filter(e => e.type !== "decl");
+  const events = log.filter(e => e.type === "decl");
+  let pids = order.slice();
+  if(game.count === 2){
+    const opp = order.filter(p => p !== myId)[0];
+    pids = [opp, myId].filter(Boolean);
+  }
+  $("gLogPanels").innerHTML = '<div class="logSplit' + (game.count === 2 ? " two" : "") + '">' + pids.map(pid => {
+    const ents = qa.filter(e => e.answers && e.answers[pid]);
+    let h = '<div class="logPanel"><h3>' + esc(pname(pid)) + 'さんへの質問</h3>';
+    h += ents.map(ent => {
+      const q = questionById(ent.card);
+      return '<div class="ent"><span class="q">' + esc(q ? q.text : "") + (ent.choice != null ? "（" + ent.choice + "を選択）" : "") + '</span>' +
+        '<div class="asker">質問：' + esc(pname(ent.asker)) + 'さん</div>' +
+        '<div>→ ' + esc(ent.answers[pid].text) + '</div></div>';
+    }).join("") || '<div class="none">まだありません</div>';
+    return h + '</div>';
+  }).join("") + '</div>';
+  $("gEvents").innerHTML = events.length
+    ? '<b>できごと</b><br>' + events.map(e => '📣 ' + esc(pname(e.pid)) + 'さんの宣言：' + (e.correct ? "正解！🎉" : "不正解でした")).join("<br>")
+    : "";
 }
 
 /* ================= ゲーム画面 ================= */
@@ -731,11 +1183,19 @@ function renderGame(){
     if(st === "eliminated"){ cls += " elim"; badge = '<span class="badge elim">脱落</span>'; }
     else if(st === "finished"){ cls += " fin"; badge = '<span class="badge fin">' + ((game.finishOrder || []).indexOf(pid) + 1) + '位確定</span>'; }
     if(game.turn === pid && st === "active") cls += " turn";
-    return '<span class="' + cls + '">' + esc(pname(pid)) + (pid === myId ? '<span class="badge">あなた</span>' : '') + badge + '</span>';
+    const isComChip = !!(game.coms && game.coms[pid]);
+    return '<span class="' + cls + '">' + (isComChip ? '🤖 ' : '') + esc(pname(pid)) + (pid === myId ? '<span class="badge">あなた</span>' : '') + badge + '</span>';
   }).join("");
   // 状況テキスト
   let info = "";
-  if(game.pendingDecl && game.pendingDecl !== myId) info = "⏸ " + esc(pname(game.pendingDecl)) + "さんが宣言中です…";
+  if(game.pending){
+    const pa = game.pending.answers || {};
+    const done = game.pending.respondents.filter(p => pa[p]).length;
+    const pq = questionById(game.pending.card);
+    info = "✍️ 「" + esc(pq ? pq.text : "") + "」への回答待ち…（" + done + "/" + game.pending.respondents.length + "人回答済み）";
+    if(game.pending.respondents.includes(myId) && !pa[myId]) info += "<br>あなたの回答を入力してね（下の「✍️ 回答」欄）";
+  }
+  else if(game.pendingDecl && game.pendingDecl !== myId) info = "⏸ " + esc(pname(game.pendingDecl)) + "さんが宣言中です…";
   else if(game.pendingDecl === myId) info = "⏸ あなたが宣言中です（他の人は待っています）";
   else if(game.finalChance) info = game.finalChance === myId ? "🎯 最後の宣言チャンス！当てれば引き分けです" : "相手の最後の宣言チャンスです…";
   else if(game.turn === myId && game.status[myId] === "active") info = "あなたの番です。質問カードを選んでね";
@@ -769,7 +1229,7 @@ function renderGame(){
   if($("btnPassFinal")) $("btnPassFinal").onclick = passFinalChance;
   // 質問フィールド
   $("deckInfo").textContent = "／山札 残り" + ((game.deck || []).length) + "枚";
-  const myTurn = game.turn === myId && game.status[myId] === "active" && !game.pendingDecl && !game.finalChance;
+  const myTurn = game.turn === myId && game.status[myId] === "active" && !game.pendingDecl && !game.finalChance && !game.pending;
   if(pendingChoiceCard != null && myTurn){
     const card = questionById(pendingChoiceCard);
     $("choiceArea").classList.remove("hidden");
@@ -785,15 +1245,10 @@ function renderGame(){
       (q.shared || game.count === 4 ? '<span class="tag">' + (game.count === 4 ? "全員が回答" : "共有情報") + '</span><br>' : '') + esc(q.text) + '</button>';
   }).join("") || '<div style="font-size:13px;">質問カードはもうありません。宣言で決着をつけよう！</div>';
   $("gField").querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => askQuestion(Number(b.dataset.q), null)));
-  // ログ
-  const log = game.log || [];
-  $("gLog").innerHTML = log.map(ent => {
-    const q = questionById(ent.card);
-    let s = '<div class="ent"><span class="q">' + esc(pname(ent.asker)) + '：' + esc(q.text) + (ent.choice != null ? "（" + ent.choice + "を選択）" : "") + '</span>';
-    Object.keys(ent.answers || {}).forEach(pid => { s += '<div class="a">' + esc(pname(pid)) + ' → ' + esc(ent.answers[pid].text) + '</div>'; });
-    return s + '</div>';
-  }).join("") || '<div style="font-size:13px;">まだ質問がありません</div>';
-  $("gLog").scrollTop = $("gLog").scrollHeight;
+  // 回答欄＆ログ（人ごと）
+  renderAnswerArea(game);
+  renderLogPanels(game);
+  if(game.pending && allAnswered(game.pending)) tryCompletePending();
   // 自分のタイル・メモ
   $("myTiles").innerHTML = tilesHTML(game.hands[myId] || []);
   $("btnEndHost").classList.toggle("hidden", !isHost());
@@ -818,6 +1273,95 @@ function renderResult(){
   if(game.center) hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">中央のタイル（ターゲット）</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.center, true) + '</div></div>';
   $("resHands").innerHTML = hh;
   $("btnBackLobby").classList.toggle("hidden", !isHost());
+}
+
+/* ================= COMドライバ（ホストの端末だけがCOMを操作する） ================= */
+const comScheduled = {};  // 予約済みアクションのキー（二重実行防止）
+const comStuck = {};      // 行動できなかった状況のキー（無限リトライ防止）
+function scheduleCom(key, delay, fn){
+  if(comScheduled[key] || comStuck[key]) return;
+  comScheduled[key] = true;
+  setTimeout(() => {
+    delete comScheduled[key];
+    try { fn(); } catch(e){}
+    maybeDriveCom();
+  }, delay);
+}
+function comTurnKey(game, pid){
+  return "turn:" + game.gameId + ":" + pid + ":" + (game.log || []).length + ":" +
+    (game.lastDecl ? game.lastDecl.pid + (game.lastDecl.correct ? "T" : "F") : "-");
+}
+/* COM視点の候補計算：自分の手札とログの公開回答だけを使う */
+function comContext(game, pid){
+  const entries = (game.log || []).filter(e => e.type !== "decl");
+  const own = game.hands[pid] || [];
+  const pool = tilesMinus(buildTiles(), own);
+  const order = R.order || [];
+  if(game.count === 2){
+    const opp = order.filter(p => p !== pid)[0];
+    const cands = playerCandidates(entries, opp, pool, game.handSize);
+    const byPid = {}; byPid[opp] = cands;
+    return { targetCands: cands, candsByPid: byPid, respondentsFor: () => [opp] };
+  }
+  const byPid = {};
+  const others = order.filter(p => p !== pid);
+  others.forEach(p => { byPid[p] = playerCandidates(entries, p, pool, game.handSize); });
+  const target = centerCandidates(pool, game.handSize, others.map(p => byPid[p]));
+  return { targetCands: target, candsByPid: byPid, respondentsFor: cardId => {
+    const card = questionById(cardId);
+    return card ? respondentsFor(game, card, pid).filter(p => p !== pid) : [];
+  } };
+}
+function comTakeTurn(pid){
+  if(!R || R.phase !== "playing" || !R.game) return;
+  const game = R.game;
+  if(game.pending || game.pendingDecl || game.turn !== pid || game.status[pid] !== "active") return;
+  const level = (game.coms || {})[pid] || "normal";
+  const ctx = comContext(game, pid);
+  const act = comDecideAction({ level: level, targetCands: ctx.targetCands, field: game.field || [], candsByPid: ctx.candsByPid, respondentsFor: ctx.respondentsFor, rng: Math.random });
+  if(act.type === "declare"){ submitDeclarationFor(pid, act.hand); return; }
+  if(act.type === "ask"){ doAskQuestion(pid, act.card, act.choice); return; }
+  comStuck[comTurnKey(game, pid)] = true; // 場が尽きる等で動けない状況は再試行しない
+}
+function comFinalChance(pid){
+  if(!R || R.phase !== "playing" || !R.game) return;
+  const game = R.game;
+  if(game.count !== 2 || game.finalChance !== pid) return;
+  const level = (game.coms || {})[pid] || "normal";
+  const ctx = comContext(game, pid);
+  if(level !== "practice" && ctx.targetCands.length === 1) submitDeclarationFor(pid, ctx.targetCands[0]);
+  else passFinalChanceFor(pid);
+}
+function maybeDriveCom(){
+  if(!R || R.phase !== "playing" || !R.game || !isHost()) return;
+  const game = R.game;
+  const coms = game.coms || {};
+  if(!Object.keys(coms).length) return;
+  // 回答フェイズ：COMの回答は正解を少し遅れて自動送信（チェック警告は出ない）
+  if(game.pending){
+    const pend = game.pending;
+    (pend.respondents || []).forEach(pid => {
+      if(coms[pid] && !(pend.answers && pend.answers[pid])){
+        scheduleCom("ans:" + pend.id + ":" + pid, 1200 + Math.random() * 1800, () => {
+          if(!R || R.phase !== "playing" || !R.game || !R.game.pending || R.game.pending.id !== pend.id) return;
+          if(R.game.pending.answers && R.game.pending.answers[pid]) return;
+          submitAnswerFor(pid, computeAnswer(pend.card, R.game.hands[pid], pend.choice));
+        });
+      }
+    });
+    return;
+  }
+  if(game.pendingDecl) return; // 誰かが宣言中は待つ
+  // 2人：先手が当てたあとの最終チャンスがCOMの番
+  if(game.count === 2 && game.finalChance){
+    const pid = game.finalChance;
+    if(coms[pid]) scheduleCom("fc:" + game.gameId + ":" + pid + ":" + (game.log || []).length, 2000 + Math.random() * 1500, () => comFinalChance(pid));
+    return;
+  }
+  const turnPid = game.turn;
+  if(turnPid && coms[turnPid] && game.status[turnPid] === "active"){
+    scheduleCom(comTurnKey(game, turnPid), 2000 + Math.random() * 2000, () => comTakeTurn(turnPid));
+  }
 }
 showScreen("entry");
 </script>
