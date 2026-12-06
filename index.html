@@ -93,6 +93,20 @@
   .memoGrid { display:grid; grid-template-columns:repeat(10, 1fr); gap:4px; align-items:stretch; }
   .memoGrid .chip { min-width:0; padding:5px 0; font-size:13px; }
   .memoGrid .chip.green { display:flex; align-items:center; justify-content:center; font-size:15px; }
+  /* メモ複数パネル（3〜4人：相手ごと＋中央） */
+  .memoPanels { display:grid; grid-template-columns:1fr; gap:10px; }
+  .memoPanel { border:1.5px solid #e8cf9f; border-radius:12px; padding:10px; background:#fffef9; }
+  .memoPanel .memoTitle { font-size:14px; font-weight:bold; color:#b3541e; margin-bottom:8px; }
+  .memoPanel.centerMemo { border:2px solid #e0aa3e; background:#fff6da; }
+  .memoPanel .memoPos:last-child { margin-bottom:0; }
+  @media (min-width:900px){
+    .card.memoWide { width:min(1140px, calc(100vw - 24px)); margin-left:50%; transform:translateX(-50%); }
+    .memoPanels.cols3 { grid-template-columns:repeat(3, 1fr); }
+    .memoPanels.cols4 { grid-template-columns:repeat(4, 1fr); }
+    .memoPanels .memoGrid { gap:3px; }
+    .memoPanels .memoGrid .chip { font-size:11px; padding:4px 0; }
+    .memoPanels .memoGrid .chip.green { font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -364,7 +378,7 @@ function judgeDeclaration(guess, target){
   return true;
 }
 /* Bモード：直接わかる候補の自動消去。
-   opts: { mode:2|3 (3=中央ターゲット3/4人), targetSize, ownTiles, entries, oppId }
+   opts: { mode:2|3|"player" (3=中央ターゲット3/4人, "player"=3/4人の相手1人のメモ), targetSize, ownTiles, entries, oppId, targetId }
    entries: ログ [{answers:{pid:{data}}}] （公開情報のみ）
    戻り値: { offNum:[pos->[nums]], offColor:[pos->[colors]], confNum:[pos->num|null] } */
 function computeMemoB(opts){
@@ -376,9 +390,10 @@ function computeMemoB(opts){
   const accounted = {}; // 数字ごとに「所在が判明した枚数」
   (opts.ownTiles||[]).forEach(t => { accounted[t.n] = (accounted[t.n]||0) + 1; });
   const entries = opts.entries || [];
-  if(opts.mode === 2){
+  /* pid 本人の手札に対する回答（where／色の枚数）から直接わかる消去を反映する共通処理 */
+  const applyOwnAnswers = pid => {
     entries.forEach(ent => {
-      const ans = ent.answers && ent.answers[opts.oppId];
+      const ans = ent.answers && ent.answers[pid];
       if(!ans || !ans.data) return;
       const d = ans.data;
       if(d.kind === "where"){
@@ -393,8 +408,14 @@ function computeMemoB(opts){
         if(d.value === size){ ["r","b","g"].forEach(c => { if(c !== d.color) for(let p=0;p<size;p++) addOffColor(p, c); }); }
       }
     });
+  };
+  if(opts.mode === 2){
+    applyOwnAnswers(opts.oppId);
     // 自分が両方持っている数字は相手は持っていない
     for(let n=0;n<=9;n++) if((accounted[n]||0) >= 2) for(let p=0;p<size;p++) addOffNum(p, n);
+  } else if(opts.mode === "player"){
+    // 3〜4人の相手別メモ：その人自身の回答だけから消す（自分のタイル除外はしない）
+    applyOwnAnswers(opts.targetId);
   } else {
     entries.forEach(ent => {
       if(!ent.answers) return;
@@ -1006,58 +1027,91 @@ $("btnEndHost").onclick = () => {
 };
 
 /* ================= メモ（localStorageのみ） =================
-   データモデル: memo.crossTile[pos] = 消し込んだタイルキーの配列（例 "r3","b0","g5"）。
+   データモデル: 消し込んだタイルキーの配列（例 "r3","b0","g5"）を位置ごとに持つ。
+   memo.crossTile = メインメモ（2人=相手／3〜4人=中央）用、memo.oppTile[pid] = 3〜4人の相手別メモ用。
    モードBの自動消し込みは computeMemoB の offNum/offColor/confNum をチップに重ねて表示する。 */
 function memoKey(game){ return "tagiron_memo_" + roomCode + "_" + game.gameId + "_" + myId; }
 function loadMemo(game){
   try { memo = JSON.parse(localStorage.getItem(memoKey(game))) || null; } catch(e){ memo = null; }
   if(!memo) memo = { crossNum:{}, crossCol:{}, confNum:{}, confCol:{}, crossTile:{} };
   if(!memo.crossTile) memo.crossTile = {};
+  if(!memo.oppTile) memo.oppTile = {};
 }
 function saveMemo(game){ localStorage.setItem(memoKey(game), JSON.stringify(memo)); }
-function toggleMemoTile(game, pos, key){
-  if(!memo.crossTile) memo.crossTile = {};
-  const arr = memo.crossTile[pos] || [];
+/* target: "main"（メインメモ）または相手のpid（3〜4人の相手別メモ）→ その消し込みマップを返す */
+function memoCrossFor(target){
+  if(target === "main"){ if(!memo.crossTile) memo.crossTile = {}; return memo.crossTile; }
+  if(!memo.oppTile) memo.oppTile = {};
+  if(!memo.oppTile[target]) memo.oppTile[target] = {};
+  return memo.oppTile[target];
+}
+function toggleMemoTile(game, target, pos, key){
+  const store = memoCrossFor(target);
+  const arr = store[pos] || [];
   const i = arr.indexOf(key);
   if(i >= 0) arr.splice(i, 1); else arr.push(key);
-  memo.crossTile[pos] = arr; saveMemo(game); renderGame();
+  store[pos] = arr; saveMemo(game); renderGame();
 }
-function memoChip(p, c, n, crossT, autoN, autoC, confN, row){
+function memoChip(target, p, c, n, crossT, autoN, autoC, confN, row){
   const key = c + n;
   const isAutoOff = autoN.includes(n) || autoC.includes(c);
   let cls = "chip n" + c;
   if(isAutoOff) cls += " autoOff"; else if(crossT.includes(key)) cls += " off";
   if(confN === n && !isAutoOff) cls += " conf";
   const style = c === "g" ? "grid-column:6;grid-row:1 / span 2;" : "grid-column:" + (n + 1) + ";grid-row:" + row + ";";
-  return '<span class="' + cls + (c === "g" ? " green" : "") + '" style="' + style + '" data-memo="' + p + ':' + key + '">' + n + '</span>';
+  return '<span class="' + cls + (c === "g" ? " green" : "") + '" style="' + style + '" data-memo="' + target + '|' + p + '|' + key + '">' + n + '</span>';
+}
+/* 1つのメモ分の位置グリッドHTML（target の消し込み crossMap とモードB auto を重ねる） */
+function memoPositionsHTML(target, size, crossMap, auto){
+  const nums = [0,1,2,3,4,6,7,8,9];
+  let html = "";
+  for(let p=0;p<size;p++){
+    const crossT = crossMap[p] || [];
+    const autoN = auto ? auto.offNum[p] : [], autoC = auto ? auto.offColor[p] : [];
+    const confN = auto ? auto.confNum[p] : null;
+    html += '<div class="memoPos"><div class="ttl">' + (p+1) + '番目' + (confN != null ? '　数字は ' + confN + ' のはず（自動）' : '') + '</div><div class="memoGrid">';
+    nums.forEach(n => { html += memoChip(target, p, "r", n, crossT, autoN, autoC, confN, 1); });
+    html += memoChip(target, p, "g", 5, crossT, autoN, autoC, confN, 0);
+    nums.forEach(n => { html += memoChip(target, p, "b", n, crossT, autoN, autoC, confN, 2); });
+    html += '</div></div>';
+  }
+  return html;
 }
 function renderMemo(game){
   const size = game.handSize;
   $("memoModeLbl").textContent = "（モード" + (R.memoMode || "B") + (R.memoMode === "B" ? "：直接わかる候補は自動で消えます" : "：消し込みは手動") + "）";
-  let auto = null;
-  if(R.memoMode === "B"){
-    const opp = game.count === 2 ? R.order.filter(p => p !== myId)[0] : null;
-    auto = computeMemoB({ mode: game.count === 2 ? 2 : 3, targetSize: size, ownTiles: game.hands[myId] || [], entries: game.log || [], oppId: opp });
-  }
   if(!memo.crossTile) memo.crossTile = {};
-  const nums = [0,1,2,3,4,6,7,8,9];
+  if(!memo.oppTile) memo.oppTile = {};
+  const entries = game.log || [];
+  const isB = R.memoMode === "B";
+  const ownTiles = game.hands[myId] || [];
   let html = "";
-  for(let p=0;p<size;p++){
-    const crossT = memo.crossTile[p] || [];
-    const autoN = auto ? auto.offNum[p] : [], autoC = auto ? auto.offColor[p] : [];
-    const confN = auto ? auto.confNum[p] : null;
-    html += '<div class="memoPos"><div class="ttl">' + (p+1) + '番目' + (confN != null ? '　数字は ' + confN + ' のはず（自動）' : '') + '</div><div class="memoGrid">';
-    nums.forEach(n => { html += memoChip(p, "r", n, crossT, autoN, autoC, confN, 1); });
-    html += memoChip(p, "g", 5, crossT, autoN, autoC, confN, 0);
-    nums.forEach(n => { html += memoChip(p, "b", n, crossT, autoN, autoC, confN, 2); });
-    html += '</div></div>';
+  if(game.count === 2){
+    // 2人：従来通り相手のメモ1つだけ
+    const opp = R.order.filter(p => p !== myId)[0];
+    const auto = isB ? computeMemoB({ mode:2, targetSize:size, ownTiles:ownTiles, entries:entries, oppId:opp }) : null;
+    html = memoPositionsHTML("main", size, memo.crossTile, auto);
+  } else {
+    // 3〜4人：相手ごとのメモ＋中央の伏せ札メモ（中央は従来のメインメモをそのまま使う）
+    const opps = R.order.filter(p => p !== myId);
+    let panels = "";
+    opps.forEach(pid => {
+      const auto = isB ? computeMemoB({ mode:"player", targetSize:size, ownTiles:[], entries:entries, targetId:pid }) : null;
+      panels += '<div class="memoPanel"><div class="memoTitle">👀 ' + esc(pname(pid)) + 'さんのタイル</div>' +
+        memoPositionsHTML(pid, size, memo.oppTile[pid] || {}, auto) + '</div>';
+    });
+    const autoC = isB ? computeMemoB({ mode:3, targetSize:size, ownTiles:ownTiles, entries:entries }) : null;
+    panels += '<div class="memoPanel centerMemo"><div class="memoTitle">🎯 中央の伏せ札</div>' +
+      memoPositionsHTML("main", size, memo.crossTile, autoC) + '</div>';
+    html = '<div class="memoPanels cols' + (opps.length + 1) + '">' + panels + '</div>';
   }
   $("memoArea").innerHTML = html;
+  $("memoArea").closest(".card").classList.toggle("memoWide", game.count >= 3);
   $("memoArea").querySelectorAll("[data-memo]").forEach(el => {
     el.addEventListener("click", () => {
       if(el.classList.contains("autoOff")) return;
-      const [pos, key] = el.dataset.memo.split(":");
-      toggleMemoTile(game, Number(pos), key);
+      const [target, pos, key] = el.dataset.memo.split("|");
+      toggleMemoTile(game, target, Number(pos), key);
     });
   });
 }
