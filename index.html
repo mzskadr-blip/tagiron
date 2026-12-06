@@ -287,7 +287,22 @@ function deckFor(playerCount){
 }
 function fmtRanges(ranges){
   if(!ranges.length) return "なし";
-  return ranges.map(r => "左から" + r[0] + "〜" + r[1] + "番目").join("、");
+  /* ペア [a,a+1] の集合を、端点を共有してつながるペア同士を1つのランにまとめて表示する。
+     例: [[2,3],[3,4],[4,5]] → 「左から2・3・4・5番目」、[[1,2],[4,5]] → 「左から1・2番目、4・5番目」、
+         [[1,2],[2,3],[4,5]] → 「左から1・2・3番目、4・5番目」（別ランが位置的に隣接しても混ぜない） */
+  const rs = ranges.slice().sort((a,b) => a[0] - b[0]);
+  const runs = [];
+  let start = rs[0][0], end = rs[0][1];
+  for(let i = 1; i < rs.length; i++){
+    if(rs[i][0] <= end){ if(rs[i][1] > end) end = rs[i][1]; }
+    else { runs.push([start, end]); start = rs[i][0]; end = rs[i][1]; }
+  }
+  runs.push([start, end]);
+  return runs.map((run, i) => {
+    const pos = [];
+    for(let p = run[0]; p <= run[1]; p++) pos.push(p);
+    return (i === 0 ? "左から" : "") + pos.join("・") + "番目";
+  }).join("、");
 }
 function wherePos(hand, num){
   const pos = [];
@@ -1071,7 +1086,10 @@ function buildSubmittedAnswer(q, hand, choice, draft){
     return { text: fmtWhere(pos), data: { kind:"where", num: correct.data.num, positions: pos } };
   }
   if(kind === "ranges"){
-    const rs = draft.positions.slice().sort((a,b) => a-b).map(i => [i, i+1]);
+    /* 入力は「ランに含まれるタイル位置すべての集合」。隣り合う両方を選んだ位置だけをペア [i, i+1] に変換する */
+    const sel = new Set(draft.positions);
+    const rs = [];
+    for(let i = 1; i < hand.length; i++) if(sel.has(i) && sel.has(i + 1)) rs.push([i, i + 1]);
     return { text: fmtRanges(rs), data: { kind:"ranges", ranges: rs, metric: q.key } };
   }
   return null;
@@ -1116,6 +1134,7 @@ function buildAnswerHTML(game){
   const mine = pend.respondents.includes(myId);
   if(mine && !answers[myId]){
     const kind = computeAnswer(pend.card, game.hands[myId], pend.choice).data.kind;
+    html += '<div style="font-size:12px;font-weight:bold;color:#b3541e;margin-top:6px;">自分のタイル</div><div class="tiles" style="justify-content:flex-start;margin:2px 0 6px;">' + tilesHTML(game.hands[myId] || [], true) + '</div>';
     if(ansWarn){
       html += '<div class="warn" style="margin-top:6px;">⚠️ 本当？もう一度確認してみて<div class="row" style="margin-top:6px;"><button class="sub2 btnAnsFix">直す</button><button class="danger btnAnsForce">このまま送る</button></div></div>';
     } else {
@@ -1128,12 +1147,14 @@ function buildAnswerHTML(game){
         html += '<div>' + Array.from({length: game.handSize}, (_,i) => i+1).map(p =>
           '<span class="ansChip' + (ansDraft.positions.includes(p) ? " sel" : "") + '" data-anspos="' + p + '">' + p + '番目</span>').join("") + '</div><div style="font-size:12px;color:#a67c52;">該当なしのときは、何も選ばずに送ってね</div>';
       } else if(kind === "ranges"){
-        html += '<div>' + Array.from({length: game.handSize - 1}, (_,i) => i+1).map(p =>
-          '<span class="ansChip' + (ansDraft.positions.includes(p) ? " sel" : "") + '" data-anspos="' + p + '">' + p + '〜' + (p+1) + '番目</span>').join("") + '</div><div style="font-size:12px;color:#a67c52;">該当なしのときは、何も選ばずに送ってね</div>';
+        const runHint = q && q.key === "sameColorAdj" ? "同じ色が続いているタイルを全部選んでね" : "連番になっているタイルを全部選んでね";
+        html += '<div>' + Array.from({length: game.handSize}, (_,i) => i+1).map(p =>
+          '<span class="ansChip' + (ansDraft.positions.includes(p) ? " sel" : "") + '" data-anspos="' + p + '">' + p + '番目</span>').join("") + '</div><div style="font-size:12px;color:#a67c52;">' + runHint + '（該当なしのときは、何も選ばずに送ってね）</div>';
       }
       if(ansNotice) html += '<div class="notice">' + esc(ansNotice) + '</div>';
       html += '<button class="btnAnsSubmit">回答を送る</button>';
     }
+    if((R.answerMode || "auto") !== "auto") html += '<button class="sub2 btnAnsSelfAuto">🤖 自動で答える</button>';
   } else if(mine && answers[myId]){
     html += '<div style="font-size:13px;">✅ あなたは回答済みです。全員の回答がそろうと一斉に公開されます。</div>';
   } else {
@@ -1155,6 +1176,14 @@ function bindAnswerHandlers(container){
     document.querySelectorAll("[data-anspos]").forEach(o => { if(o.dataset.anspos === el.dataset.anspos) o.classList.toggle("sel", ansDraft.positions.includes(p)); });
   }));
   const sub = container.querySelector(".btnAnsSubmit"); if(sub) sub.onclick = submitMyAnswer;
+  const selfAuto = container.querySelector(".btnAnsSelfAuto");
+  if(selfAuto) selfAuto.onclick = () => {
+    const game = R && R.game; if(!game || !game.pending) return;
+    const pend = game.pending;
+    if(!pend.respondents.includes(myId) || (pend.answers && pend.answers[myId])) return;
+    ansWarn = false; ansWarnAnswer = null; ansNotice = "";
+    doSubmitAnswer(computeAnswer(pend.card, game.hands[myId], pend.choice));
+  };
   const fix = container.querySelector(".btnAnsFix"); if(fix) fix.onclick = () => { ansWarn = false; renderGame(); };
   const force = container.querySelector(".btnAnsForce"); if(force) force.onclick = () => { const a = ansWarnAnswer; ansWarn = false; ansWarnAnswer = null; if(a) doSubmitAnswer(a); };
   const auto = container.querySelector(".btnAnsAuto"); if(auto) auto.onclick = hostAutoAnswer;
