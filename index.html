@@ -21,6 +21,13 @@
   .notice { color:#c0392b; font-size:13px; min-height:18px; text-align:center; }
   .hidden { display:none !important; }
   .warn { background:#fdecea; color:#c0392b; border-radius:10px; padding:10px; font-size:13px; margin-bottom:12px; }
+  /* popup overlay */
+  .overlay { position:fixed; inset:0; background:rgba(80,55,20,.5); display:flex; align-items:center; justify-content:center; z-index:100; padding:14px; }
+  .popCard { background:#fff8ea; border:3px solid #e0aa3e; border-radius:16px; max-width:430px; width:100%; max-height:88vh; overflow-y:auto; padding:16px 14px; box-shadow:0 8px 28px rgba(0,0,0,.35); position:relative; }
+  .popTitle { font-size:17px; font-weight:bold; color:#b3541e; margin:0 24px 8px 0; }
+  .popQ { font-size:15px; font-weight:bold; background:#fff; border:2px solid #e8cf9f; border-radius:10px; padding:10px; margin-bottom:10px; }
+  .popAns { font-size:14px; background:#fff; border-radius:8px; padding:6px 10px; margin:4px 0; }
+  .popClose { position:absolute; top:6px; right:8px; width:auto; background:none; color:#a67c52; font-size:20px; padding:4px 8px; margin:0; }
   /* tiles */
   .tiles { display:flex; gap:6px; justify-content:center; flex-wrap:wrap; }
   .tile { width:44px; height:58px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:bold; color:#fff; box-shadow:0 2px 4px rgba(0,0,0,.2); border-bottom:4px solid rgba(0,0,0,.18); }
@@ -143,6 +150,10 @@
         <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">メモ設定（ホスト）</div>
         <label class="radio"><input type="radio" name="memoModeLobby" value="A"> A：ログだけ自動</label>
         <label class="radio"><input type="radio" name="memoModeLobby" value="B"> B：ログ＋直接わかる候補まで自動</label>
+        <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">回答モード（ホスト）</div>
+        <label class="radio"><input type="radio" name="answerModeLobby" value="auto"> 自動：システムが即座に答える</label>
+        <label class="radio"><input type="radio" name="answerModeLobby" value="manual_check"> 手動＋チェック：自分で答える（間違うと本人だけに警告）</label>
+        <label class="radio"><input type="radio" name="answerModeLobby" value="manual"> 手動のみ：自分で答える（チェックなし）</label>
         <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">COM（コンピュータ）を追加</div>
         <div class="row">
           <select id="comLevelSel"><option value="practice">練習（弱い）</option><option value="normal" selected>普通</option><option value="strong">強い</option></select>
@@ -208,6 +219,14 @@
       <button id="btnBackLobby" class="hidden">ロビーに戻る（ホスト）</button>
       <button id="btnLeave2" class="sub2">退出する</button>
     </div>
+  </div>
+</div>
+
+<!-- ポップアップ -->
+<div id="popOverlay" class="overlay hidden">
+  <div class="popCard">
+    <button class="popClose" id="popCloseBtn">✕</button>
+    <div id="popBody"></div>
   </div>
 </div>
 
@@ -637,6 +656,9 @@ $("btnJoin").onclick = () => {
 document.querySelectorAll('input[name="memoModeLobby"]').forEach(r => {
   r.addEventListener("change", () => { if(R && R.host === myId) roomRef.update({ memoMode: r.value }); });
 });
+document.querySelectorAll('input[name="answerModeLobby"]').forEach(r => {
+  r.addEventListener("change", () => { if(R && R.host === myId) roomRef.update({ answerMode: r.value }); });
+});
 $("btnStart").onclick = () => { if(R && R.host === myId) startGame(); };
 
 /* ================= COM追加・削除（ロビー、ホストのみ） ================= */
@@ -670,6 +692,7 @@ function showScreen(name){
   ["Entry","Lobby","Game","Result"].forEach(s => $("scr" + s).classList.toggle("hidden", s.toLowerCase() !== name));
 }
 function onRoomUpdate(){
+  if(!R || R.phase !== "playing") resetPopups();
   if(!R){ showScreen("entry"); return; }
   if(R.phase === "lobby") renderLobby();
   else if(R.phase === "playing") renderGame();
@@ -699,6 +722,7 @@ function renderLobby(){
   $("lobbyHostCtl").classList.toggle("hidden", !host);
   $("lobbyWait").classList.toggle("hidden", host);
   document.querySelectorAll('input[name="memoModeLobby"]').forEach(r => { r.checked = (r.value === (R.memoMode || "B")); });
+  document.querySelectorAll('input[name="answerModeLobby"]').forEach(r => { r.checked = (r.value === (R.answerMode || "auto")); });
   if($("btnAddCom")) $("btnAddCom").disabled = order.length >= 4;
   $("btnStart").disabled = order.length < 2 || order.length > 4;
   $("btnStart").textContent = order.length < 2 ? "ゲーム開始（2人以上で開始できます）" : "ゲーム開始（" + order.length + "人）";
@@ -783,7 +807,7 @@ function doAskQuestion(actorPid, cardId, choice){
   const answers = {};
   respondentsFor(g, card, actorPid).forEach(pid => { answers[pid] = computeAnswer(cardId, g.hands[pid], choice); });
   if(!Array.isArray(g.log)) g.log = [];
-  g.log.push({ asker: actorPid, card: cardId, choice: (choice == null ? null : choice), answers: answers });
+  g.log.push({ id: "q" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), asker: actorPid, card: cardId, choice: (choice == null ? null : choice), answers: answers });
   g.field = g.field.filter(id => id !== cardId);
   if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
   g.lastDecl = null;
@@ -822,7 +846,7 @@ function tryCompletePending(){
 function finalizePending(g){
   const pend = g.pending;
   if(!Array.isArray(g.log)) g.log = [];
-  g.log.push({ asker: pend.asker, card: pend.card, choice: (pend.choice == null ? null : pend.choice), answers: pend.answers || {} });
+  g.log.push({ id: pend.id, asker: pend.asker, card: pend.card, choice: (pend.choice == null ? null : pend.choice), answers: pend.answers || {} });
   g.pending = null;
   g.field = (g.field || []).filter(id => id !== pend.card);
   if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
@@ -1086,14 +1110,11 @@ function submitMyAnswer(){
   }
   doSubmitAnswer(ans);
 }
-function renderAnswerArea(game){
-  const cardEl = $("answerCard"), area = $("answerArea");
+/* 回答UIのHTMLを組み立てる（メイン画面とポップアップで共用） */
+function buildAnswerHTML(game){
   const pend = game.pending;
-  if(!pend){ cardEl.classList.add("hidden"); area.innerHTML = ""; return; }
-  cardEl.classList.remove("hidden");
   const q = questionById(pend.card);
   const answers = pend.answers || {};
-  if(ansDraft.key !== pend.id){ ansDraft = { key: pend.id, num:"", positions:[], cmp:null }; ansWarn = false; ansWarnAnswer = null; ansNotice = ""; }
   let html = '<div style="font-size:14px;font-weight:bold;">' + esc(pname(pend.asker)) + 'さんの質問：' + esc(q ? q.text : "") + (pend.choice != null ? "（" + pend.choice + "を選択）" : "") + '</div>';
   html += '<div style="margin:6px 0;">' + pend.respondents.map(pid =>
     '<div class="progRow">' + (answers[pid] ? "✅" : "⏳") + ' ' + esc(pname(pid)) + (answers[pid] ? " 回答済み" : " 回答待ち") + '</div>').join("") + '</div>';
@@ -1101,11 +1122,11 @@ function renderAnswerArea(game){
   if(mine && !answers[myId]){
     const kind = computeAnswer(pend.card, game.hands[myId], pend.choice).data.kind;
     if(ansWarn){
-      html += '<div class="warn" style="margin-top:6px;">⚠️ 本当？もう一度確認してみて<div class="row" style="margin-top:6px;"><button id="btnAnsFix" class="sub2">直す</button><button id="btnAnsForce" class="danger">このまま送る</button></div></div>';
+      html += '<div class="warn" style="margin-top:6px;">⚠️ 本当？もう一度確認してみて<div class="row" style="margin-top:6px;"><button class="sub2 btnAnsFix">直す</button><button class="danger btnAnsForce">このまま送る</button></div></div>';
     } else {
       html += '<div style="font-size:13px;font-weight:bold;color:#b3541e;">あなたの答えを入力してね（自分のタイルを見て答えてね）</div>';
       if(kind === "value"){
-        html += '<input type="number" id="ansNum" inputmode="numeric" placeholder="数字で答えてね" value="' + esc(ansDraft.num) + '">';
+        html += '<input type="number" class="ansNum" inputmode="numeric" placeholder="数字で答えてね" value="' + esc(ansDraft.num) + '">';
       } else if(kind === "cmp"){
         html += '<div class="row">' + ["5以上","4以下"].map(v => '<button data-cmp="' + v + '"' + (ansDraft.cmp === v ? "" : ' class="sub2"') + '>' + v + '</button>').join("") + '</div>';
       } else if(kind === "where"){
@@ -1116,28 +1137,41 @@ function renderAnswerArea(game){
           '<span class="ansChip' + (ansDraft.positions.includes(p) ? " sel" : "") + '" data-anspos="' + p + '">' + p + '〜' + (p+1) + '番目</span>').join("") + '</div><div style="font-size:12px;color:#a67c52;">該当なしのときは、何も選ばずに送ってね</div>';
       }
       if(ansNotice) html += '<div class="notice">' + esc(ansNotice) + '</div>';
-      html += '<button id="btnAnsSubmit">回答を送る</button>';
+      html += '<button class="btnAnsSubmit">回答を送る</button>';
     }
   } else if(mine && answers[myId]){
     html += '<div style="font-size:13px;">✅ あなたは回答済みです。全員の回答がそろうと一斉に公開されます。</div>';
   } else {
     html += '<div style="font-size:13px;">みんなの回答を待っています…</div>';
   }
-  if(isHost() && !allAnswered(pend)) html += '<button id="btnAnsAuto" class="sub2">自動回答で進める（ホスト）</button>';
-  area.innerHTML = html;
-  const numEl = $("ansNum");
+  if(isHost() && !allAnswered(pend)) html += '<button class="sub2 btnAnsAuto">自動回答で進める（ホスト）</button>';
+  return html;
+}
+/* 回答UIのイベントを container 内だけに結び付ける */
+function bindAnswerHandlers(container){
+  const numEl = container.querySelector(".ansNum");
   if(numEl) numEl.addEventListener("input", () => { ansDraft.num = numEl.value; });
-  area.querySelectorAll("[data-cmp]").forEach(b => b.addEventListener("click", () => { ansDraft.cmp = b.dataset.cmp; renderGame(); }));
-  area.querySelectorAll("[data-anspos]").forEach(el => el.addEventListener("click", () => {
+  container.querySelectorAll("[data-cmp]").forEach(b => b.addEventListener("click", () => { ansDraft.cmp = b.dataset.cmp; renderGame(); }));
+  container.querySelectorAll("[data-anspos]").forEach(el => el.addEventListener("click", () => {
     const p = Number(el.dataset.anspos);
     const i = ansDraft.positions.indexOf(p);
     if(i >= 0) ansDraft.positions.splice(i, 1); else ansDraft.positions.push(p);
     el.classList.toggle("sel", ansDraft.positions.includes(p));
+    document.querySelectorAll("[data-anspos]").forEach(o => { if(o.dataset.anspos === el.dataset.anspos) o.classList.toggle("sel", ansDraft.positions.includes(p)); });
   }));
-  if($("btnAnsSubmit")) $("btnAnsSubmit").onclick = submitMyAnswer;
-  if($("btnAnsFix")) $("btnAnsFix").onclick = () => { ansWarn = false; renderGame(); };
-  if($("btnAnsForce")) $("btnAnsForce").onclick = () => { const a = ansWarnAnswer; ansWarn = false; ansWarnAnswer = null; if(a) doSubmitAnswer(a); };
-  if($("btnAnsAuto")) $("btnAnsAuto").onclick = hostAutoAnswer;
+  const sub = container.querySelector(".btnAnsSubmit"); if(sub) sub.onclick = submitMyAnswer;
+  const fix = container.querySelector(".btnAnsFix"); if(fix) fix.onclick = () => { ansWarn = false; renderGame(); };
+  const force = container.querySelector(".btnAnsForce"); if(force) force.onclick = () => { const a = ansWarnAnswer; ansWarn = false; ansWarnAnswer = null; if(a) doSubmitAnswer(a); };
+  const auto = container.querySelector(".btnAnsAuto"); if(auto) auto.onclick = hostAutoAnswer;
+}
+function renderAnswerArea(game){
+  const cardEl = $("answerCard"), area = $("answerArea");
+  const pend = game.pending;
+  if(!pend){ cardEl.classList.add("hidden"); area.innerHTML = ""; return; }
+  cardEl.classList.remove("hidden");
+  if(ansDraft.key !== pend.id){ ansDraft = { key: pend.id, num:"", positions:[], cmp:null }; ansWarn = false; ansWarnAnswer = null; ansNotice = ""; }
+  area.innerHTML = buildAnswerHTML(game);
+  bindAnswerHandlers(area);
 }
 
 /* ================= 質問ログ（答えた人ごとに分割） ================= */
@@ -1167,6 +1201,107 @@ function renderLogPanels(game){
     : "";
 }
 
+/* ================= ポップアップ通知 ================= */
+/* seen管理はメモリ内：到着は pending.id、完了は ログentry.id で判定する。
+   ゲーム開始/再接続時に既にあるログは popBaselineGameId のタイミングで一括 seen 扱いにし、ポップアップしない */
+let popQueue = [], popCurrent = null;
+let popSeenPend = new Set(), popSeenLog = new Set(), popBaselineGameId = null;
+function resetPopups(){
+  popQueue = []; popCurrent = null;
+  const ov = $("popOverlay"); if(ov) ov.classList.add("hidden");
+  const body = $("popBody"); if(body) body.innerHTML = "";
+}
+function closePopup(){
+  popCurrent = null;
+  const ov = $("popOverlay"); if(ov) ov.classList.add("hidden");
+  const body = $("popBody"); if(body) body.innerHTML = "";
+  processPopQueue();
+}
+function processPopQueue(){
+  if(popCurrent) return;
+  while(popQueue.length){
+    const item = popQueue.shift();
+    const g = R && R.game;
+    if(!g) continue;
+    if(item.kind === "arrival"){
+      const pend = g.pending;
+      if(!pend || String(pend.id) !== item.pendId) continue;
+      if(!pend.respondents.includes(myId) || (pend.answers || {})[myId]) continue;
+    } else if(item.kind === "complete"){
+      const ent = (g.log || []).find(e => e && e.id != null && String(e.id) === item.entryId);
+      if(!ent) continue;
+      item.entry = ent;
+    }
+    popCurrent = item;
+    renderPopup();
+    return;
+  }
+}
+function renderPopup(){
+  const item = popCurrent; if(!item) return;
+  const game = R && R.game;
+  if(!game){ closePopup(); return; }
+  const body = $("popBody");
+  let html = "";
+  if(item.kind === "arrival"){
+    const pend = game.pending; if(!pend){ closePopup(); return; }
+    const q = questionById(pend.card);
+    html = '<div class="popTitle">❓ ' + esc(pname(pend.asker)) + 'さんから質問！</div>';
+    if((R.answerMode || "auto") === "auto"){
+      const mine = computeAnswer(pend.card, game.hands[myId], pend.choice);
+      html += '<div class="popQ">' + esc(q ? q.text : "") + (pend.choice != null ? "（" + pend.choice + "を選択）" : "") + '</div>';
+      html += '<div class="popAns">あなたの答え：<b>' + esc(mine.text) + '</b></div>';
+      html += '<button class="popOk">OK</button>';
+      body.innerHTML = html;
+      body.querySelector(".popOk").onclick = closePopup;
+    } else {
+      html += '<div id="popAnswerArea"></div>';
+      html += '<button class="sub2 popLater">あとで答える</button>';
+      body.innerHTML = html;
+      const area = $("popAnswerArea");
+      area.innerHTML = buildAnswerHTML(game);
+      bindAnswerHandlers(area);
+      body.querySelector(".popLater").onclick = closePopup;
+    }
+  } else { /* complete */
+    const ent = item.entry;
+    const q = questionById(ent.card);
+    html = '<div class="popTitle">💬 回答が出そろいました</div>';
+    html += '<div class="popQ">' + esc(pname(ent.asker)) + 'さんの質問：' + esc(q ? q.text : "") + (ent.choice != null ? "（" + ent.choice + "を選択）" : "") + '</div>';
+    html += (R.order || []).filter(pid => ent.answers && ent.answers[pid]).map(pid =>
+      '<div class="popAns">' + esc(pname(pid)) + '：<b>' + esc(ent.answers[pid].text) + '</b></div>').join("");
+    html += '<button class="popOk">OK</button>';
+    body.innerHTML = html;
+    body.querySelector(".popOk").onclick = closePopup;
+  }
+  $("popOverlay").classList.remove("hidden");
+}
+/* renderGame の最後に呼ぶ：新規イベントを検出してキューに入れる（再描画での二重表示は seen で防ぐ） */
+function checkPopups(game){
+  if(!R || R.phase !== "playing") return;
+  (game.log || []).forEach(e => {
+    if(!e || e.type === "decl" || e.id == null) return;
+    const k = String(e.id);
+    if(popSeenLog.has(k)) return;
+    popSeenLog.add(k);
+    const show = game.count === 2 ? (e.asker === myId) : true;
+    if(show) popQueue.push({ kind: "complete", entryId: k });
+  });
+  const pend = game.pending;
+  if(pend){
+    const k = String(pend.id);
+    const need = pend.respondents.includes(myId) && !(pend.answers || {})[myId];
+    if(need && !popSeenPend.has(k)){ popSeenPend.add(k); popQueue.push({ kind: "arrival", pendId: k }); }
+  }
+  if(popCurrent && popCurrent.kind === "arrival"){
+    const still = pend && String(pend.id) === popCurrent.pendId && pend.respondents.includes(myId) && !(pend.answers || {})[myId];
+    if(!still){ closePopup(); return; }
+    renderPopup(); /* 進捗・警告・選択状態を最新に保つ */
+  }
+  processPopQueue();
+}
+$("popCloseBtn").onclick = closePopup;
+
 /* ================= ゲーム画面 ================= */
 function tilesHTML(hand, sm){
   return hand.map(t => '<div class="tile ' + t.c + (sm ? " sm" : "") + '">' + t.n + '</div>').join("");
@@ -1175,6 +1310,12 @@ function renderGame(){
   showScreen("game");
   const game = R.game; if(!game) return;
   if(game.gameId !== lastGameId){ lastGameId = game.gameId; loadMemo(game); showDeclare = false; pendingChoiceCard = null; }
+  if(game.gameId !== popBaselineGameId){
+    popBaselineGameId = game.gameId;
+    popSeenLog = new Set((game.log || []).filter(e => e && e.id != null).map(e => String(e.id)));
+    popSeenPend = new Set(); popQueue = []; popCurrent = null;
+    $("popOverlay").classList.add("hidden");
+  }
   const order = R.order || [];
   // プレイヤー表示
   $("gPlayers").innerHTML = order.map(pid => {
@@ -1253,6 +1394,7 @@ function renderGame(){
   $("myTiles").innerHTML = tilesHTML(game.hands[myId] || []);
   $("btnEndHost").classList.toggle("hidden", !isHost());
   renderMemo(game);
+  checkPopups(game);
 }
 
 /* ================= 結果画面 ================= */
