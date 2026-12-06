@@ -223,6 +223,11 @@
       <div id="resHands"></div>
     </div>
     <div class="card">
+      <h2>📝 質問ログ</h2>
+      <div id="resLogPanels"></div>
+      <div class="events" id="resEvents"></div>
+    </div>
+    <div class="card">
       <button id="btnBackLobby" class="hidden">ロビーに戻る（ホスト）</button>
       <button id="btnLeave2" class="sub2">退出する</button>
     </div>
@@ -1269,7 +1274,7 @@ function renderLogPanels(game){
     const opp = order.filter(p => p !== myId)[0];
     pids = [opp, myId].filter(Boolean);
   }
-  $("gLogPanels").innerHTML = '<div class="logSplit' + (game.count === 2 ? " two" : "") + '">' + pids.map(pid => {
+  const panelsHTML = '<div class="logSplit' + (game.count === 2 ? " two" : "") + '">' + pids.map(pid => {
     const ents = qa.filter(e => e.answers && e.answers[pid]);
     let h = '<div class="logPanel"><h3>' + esc(pname(pid)) + 'さんへの質問</h3>';
     h += ents.map(ent => {
@@ -1280,16 +1285,20 @@ function renderLogPanels(game){
     }).join("") || '<div class="none">まだありません</div>';
     return h + '</div>';
   }).join("") + '</div>';
-  $("gEvents").innerHTML = events.length
+  const eventsHTML = events.length
     ? '<b>できごと</b><br>' + events.map(e => '📣 ' + esc(pname(e.pid)) + 'さんの宣言：' + (e.correct ? "正解！🎉" : "不正解でした")).join("<br>")
     : "";
+  $("gLogPanels").innerHTML = panelsHTML;
+  $("gEvents").innerHTML = eventsHTML;
+  const rp = $("resLogPanels"); if(rp) rp.innerHTML = panelsHTML;
+  const re = $("resEvents"); if(re) re.innerHTML = eventsHTML;
 }
 
 /* ================= ポップアップ通知 ================= */
 /* seen管理はメモリ内：到着は pending.id、完了は ログentry.id で判定する。
    ゲーム開始/再接続時に既にあるログは popBaselineGameId のタイミングで一括 seen 扱いにし、ポップアップしない */
 let popQueue = [], popCurrent = null;
-let popSeenPend = new Set(), popSeenLog = new Set(), popBaselineGameId = null;
+let popSeenPend = new Set(), popSeenLog = new Set(), popSeenDecl = new Set(), popBaselineGameId = null;
 function resetPopups(){
   popQueue = []; popCurrent = null;
   const ov = $("popOverlay"); if(ov) ov.classList.add("hidden");
@@ -1315,6 +1324,8 @@ function processPopQueue(){
       const ent = (g.log || []).find(e => e && e.id != null && String(e.id) === item.entryId);
       if(!ent) continue;
       item.entry = ent;
+    } else if(item.kind === "finalChance"){
+      if(!(g.count === 2 && g.finalChance === myId && g.lastDecl && g.lastDecl.finalPending)) continue;
     }
     popCurrent = item;
     renderPopup();
@@ -1347,6 +1358,14 @@ function renderPopup(){
       bindAnswerHandlers(area);
       body.querySelector(".popLater").onclick = closePopup;
     }
+  } else if(item.kind === "finalChance"){
+    html = '<div class="popTitle">🎉 ' + esc(pname(game.lastDecl.pid)) + 'さんの宣言が正解！</div>';
+    html += '<div class="popQ">あなたのタイルが全部当てられました</div>';
+    html += '<div class="tiles" style="justify-content:center;margin:6px 0;">' + tilesHTML(game.hands[myId] || [], true) + '</div>';
+    html += '<div class="popAns">🎯 あなたには<b>最後の宣言チャンス</b>が1回あります。当たれば<b>引き分け</b>！</div>';
+    html += '<button class="popOk">OK</button>';
+    body.innerHTML = html;
+    body.querySelector(".popOk").onclick = closePopup;
   } else { /* complete */
     const ent = item.entry;
     const q = questionById(ent.card);
@@ -1377,6 +1396,10 @@ function checkPopups(game){
     const need = pend.respondents.includes(myId) && !(pend.answers || {})[myId];
     if(need && !popSeenPend.has(k)){ popSeenPend.add(k); popQueue.push({ kind: "arrival", pendId: k }); }
   }
+  if(game.count === 2 && game.lastDecl && game.lastDecl.finalPending && game.finalChance === myId && game.lastDecl.pid !== myId){
+    const dk = "fc_" + game.gameId + "_" + game.lastDecl.pid;
+    if(!popSeenDecl.has(dk)){ popSeenDecl.add(dk); popQueue.push({ kind: "finalChance" }); }
+  }
   if(popCurrent && popCurrent.kind === "arrival"){
     const still = pend && String(pend.id) === popCurrent.pendId && pend.respondents.includes(myId) && !(pend.answers || {})[myId];
     if(!still){ closePopup(); return; }
@@ -1398,6 +1421,8 @@ function renderGame(){
     popBaselineGameId = game.gameId;
     popSeenLog = new Set((game.log || []).filter(e => e && e.id != null).map(e => String(e.id)));
     popSeenPend = new Set(); popQueue = []; popCurrent = null;
+    popSeenDecl = new Set();
+    if(game.lastDecl && game.lastDecl.finalPending) popSeenDecl.add("fc_" + game.gameId + "_" + game.lastDecl.pid);
     $("popOverlay").classList.add("hidden");
   }
   const order = R.order || [];
@@ -1498,6 +1523,7 @@ function renderResult(){
   order.forEach(pid => { hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">' + esc(pname(pid)) + 'さんのタイル</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.hands[pid] || [], true) + '</div></div>'; });
   if(game.center) hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">中央のタイル（ターゲット）</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.center, true) + '</div></div>';
   $("resHands").innerHTML = hh;
+  renderLogPanels(game);
   $("btnBackLobby").classList.toggle("hidden", !isHost());
 }
 
