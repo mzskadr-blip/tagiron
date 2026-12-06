@@ -122,7 +122,7 @@
         <p><b>4人</b>：各自4枚＋中央の伏せ4枚がターゲット。質問カードは19枚（中央系2枚を除く）で、すべての質問に全員が答えます。</p>
         <p><b>3〜4人の宣言</b>：自分の番でなくても、いつでも1人1回だけ宣言できます。外れたら脱落（質問には答え続けます）。当たった人から順位が決まります。</p>
         <p>メモは自分の端末だけに保存され、相手には見えません。</p>
-        <p><b>COM</b>：ロビーでホストがCOM（コンピュータ）を追加して空き枠を埋められます。強さは練習／普通／強いの3段階で、練習のCOMは相手を特定できても宣言しません。COMはホストの端末が操作するので、ホストが退出すると止まります。</p>
+        <p><b>COM</b>：ロビーでホストがCOM（コンピュータ）を追加して空き枠を埋められます。強さは練習／普通／強い／最強の4段階です。練習は質問をランダムに選び、相手を特定できても宣言しません。普通はそこそこ絞れる質問を選びます。強いはほぼ最適な質問を選び、最強は常にいちばん絞れる質問を選びます（強い・最強は特定できたら即宣言します）。COMはホストの端末が操作するので、ホストが退出すると止まります。</p>
       </details>
     </div>
   </div>
@@ -149,7 +149,7 @@
         <label class="radio"><input type="radio" name="answerModeLobby" value="manual"> 手動のみ：自分で答える（チェックなし）</label>
         <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:8px 0 2px;">COM（コンピュータ）を追加</div>
         <div class="row">
-          <select id="comLevelSel"><option value="practice">練習（弱い）</option><option value="normal" selected>普通</option><option value="strong">強い</option></select>
+          <select id="comLevelSel"><option value="practice">練習（弱い）</option><option value="normal" selected>普通</option><option value="strong">強い</option><option value="strongest">最強</option></select>
           <button id="btnAddCom" class="sub2">🤖 COMを追加</button>
         </div>
         <div style="font-size:12px;color:#a67c52;">COMはホストの端末が操作します。空き枠をCOMで埋めて、人数がそろえば開始できます。</div>
@@ -509,7 +509,7 @@ function expectedFraction(cands, cardId, choice){
   return s / (n * n);
 }
 /* COMの行動決定。
-   opts: { level:"practice"|"normal"|"strong", targetCands, field:[cardId],
+   opts: { level:"practice"|"normal"|"strong"|"strongest", targetCands, field:[cardId],
            candsByPid:{pid:[hands]}, respondentsFor:(cardId)=>[pid], rng }
    戻り値: {type:"declare", hand} | {type:"ask", card, choice} | {type:"none"} */
 function comDecideAction(opts){
@@ -545,10 +545,17 @@ function comDecideAction(opts){
     return { card:a.card, choice:a.choice, score:score };
   });
   scored.sort((x, y) => x.score - y.score);
-  if(level === "strong"){
+  if(level === "strongest"){
+    // 最強：常に最適な質問（同点の最適手が複数あればその中からランダム）
     const best = scored[0].score;
     const ties = scored.filter(s => Math.abs(s.score - best) < 1e-12);
     const pick = ties[Math.floor(rng() * ties.length)];
+    return { type:"ask", card:pick.card, choice:pick.choice };
+  }
+  if(level === "strong"){
+    // 強い：全カードを評価したうえで、上位2つからランダム（ほぼ最適だが最善手を外すこともある）
+    const top = scored.slice(0, 2);
+    const pick = top[Math.floor(rng() * top.length)];
     return { type:"ask", card:pick.card, choice:pick.choice };
   }
   // 普通：上位3つからランダム（最適ではないが、そこそこ絞れる質問を選ぶ）
@@ -671,7 +678,7 @@ document.querySelectorAll('input[name="answerModeLobby"]').forEach(r => {
 $("btnStart").onclick = () => { if(R && R.host === myId) startGame(); };
 
 /* ================= COM追加・削除（ロビー、ホストのみ） ================= */
-const COM_LEVEL_NAME = { practice:"練習", normal:"普通", strong:"強い" };
+const COM_LEVEL_NAME = { practice:"練習", normal:"普通", strong:"強い", strongest:"最強" };
 function addCom(){
   if(!R || R.phase !== "lobby" || !isHost()) return;
   const order = R.order || [];
