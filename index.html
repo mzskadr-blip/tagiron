@@ -106,13 +106,6 @@
     <div class="card">
       <h2>あそぶ</h2>
       <input type="text" id="inName" placeholder="ニックネーム" maxlength="12">
-      <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:6px 0 2px;">メモの自動化（部屋を作る人の設定）</div>
-      <label class="radio"><input type="radio" name="memoMode" value="A"> A：ログだけ自動（候補の消し込みは手動）</label>
-      <label class="radio"><input type="radio" name="memoMode" value="B" checked> B：ログ＋直接わかる候補まで自動で消す</label>
-      <div style="font-size:13px;font-weight:bold;color:#b3541e;margin:6px 0 2px;">回答モード（部屋を作る人の設定）</div>
-      <label class="radio"><input type="radio" name="answerMode" value="auto"> 自動：システムが即座に答える</label>
-      <label class="radio"><input type="radio" name="answerMode" value="manual_check" checked> 手動＋チェック：自分で答える（間違うと本人だけに警告）</label>
-      <label class="radio"><input type="radio" name="answerMode" value="manual"> 手動のみ：自分で答える（チェックなし）</label>
       <button id="btnCreate">部屋を作る</button>
       <input type="tel" id="inRoom" placeholder="部屋ID（4桁）" maxlength="4" inputmode="numeric">
       <button id="btnJoin" class="sub2">部屋に入る</button>
@@ -629,8 +622,9 @@ $("btnCreate").onclick = () => {
   if(!fbOk) return $("entryNotice").textContent = "Firebase未設定のため接続できません";
   myName = $("inName").value.trim(); if(!myName) return $("entryNotice").textContent = "ニックネームを入れてね";
   localStorage.setItem("tagiron_name", myName);
-  const memoMode = document.querySelector('input[name="memoMode"]:checked').value;
-  const answerMode = document.querySelector('input[name="answerMode"]:checked').value;
+  // 設定はロビーでホストが変更する。作成時の初期値は固定（メモA／回答モード：手動＋チェック）
+  const memoMode = "A";
+  const answerMode = "manual_check";
   const code = String(Math.floor(1000 + Math.random()*9000));
   db.ref("tagironRooms/" + code).set({
     host: myId, phase:"lobby", memoMode: memoMode, answerMode: answerMode,
