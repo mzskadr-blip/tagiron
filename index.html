@@ -179,7 +179,6 @@
     <div class="card">
       <h2>自分のタイル</h2>
       <div class="tiles" id="myTiles"></div>
-      <button id="btnShare2" class="sub2">📤 招待を送る</button>
       <button id="btnEndHost" class="sub2 hidden">ゲームを終了して結果へ（ホスト）</button>
     </div>
     <div class="card">
@@ -595,7 +594,7 @@ function shareInvite(){
   else if(navigator.clipboard){ navigator.clipboard.writeText(text).then(()=>alert("招待文をコピーしました")); }
   else { prompt("このリンクを送ってね", url); }
 }
-$("btnShare").onclick = shareInvite; $("btnShare2").onclick = shareInvite;
+$("btnShare").onclick = shareInvite;
 
 function attachRoom(code){
   roomCode = code;
