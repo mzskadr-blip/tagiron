@@ -1058,17 +1058,29 @@ function toggleMemoTile(game, target, pos, key){
   if(i >= 0) arr.splice(i, 1); else arr.push(key);
   store[pos] = arr; saveMemo(game); renderGame();
 }
-function memoChip(target, p, c, n, crossT, autoN, autoC, confN, row){
+function memoChip(target, p, c, n, crossT, autoN, autoC, confN, row, ownOff){
   const key = c + n;
-  const isAutoOff = autoN.includes(n) || autoC.includes(c);
+  const isAutoOff = autoN.includes(n) || autoC.includes(c) || (ownOff || []).includes(key);
   let cls = "chip n" + c;
   if(isAutoOff) cls += " autoOff"; else if(crossT.includes(key)) cls += " off";
   if(confN === n && !isAutoOff) cls += " conf";
   const style = c === "g" ? "grid-column:6;grid-row:1 / span 2;" : "grid-column:" + (n + 1) + ";grid-row:" + row + ";";
   return '<span class="' + cls + (c === "g" ? " green" : "") + '" style="' + style + '" data-memo="' + target + '|' + p + '|' + key + '">' + n + '</span>';
 }
+/* 自分の手札は相手・中央にはあり得ないので、最初から自動で消す対象キー。
+   緑5だけは2枚あるため、自分が2枚とも持っている時だけ消す。 */
+function ownOffKeys(ownTiles){
+  const keys = [];
+  let g5 = 0;
+  (ownTiles || []).forEach(t => {
+    if(t.c === "g"){ g5++; return; }
+    keys.push(t.c + t.n);
+  });
+  if(g5 >= 2) keys.push("g5");
+  return keys;
+}
 /* 1つのメモ分の位置グリッドHTML（target の消し込み crossMap とモードB auto を重ねる） */
-function memoPositionsHTML(target, size, crossMap, auto){
+function memoPositionsHTML(target, size, crossMap, auto, ownOff){
   const nums = [0,1,2,3,4,6,7,8,9];
   let html = "";
   for(let p=0;p<size;p++){
@@ -1076,9 +1088,9 @@ function memoPositionsHTML(target, size, crossMap, auto){
     const autoN = auto ? auto.offNum[p] : [], autoC = auto ? auto.offColor[p] : [];
     const confN = auto ? auto.confNum[p] : null;
     html += '<div class="memoPos"><div class="ttl">' + (p+1) + '番目' + (confN != null ? '　数字は ' + confN + ' のはず（自動）' : '') + '</div><div class="memoGrid">';
-    nums.forEach(n => { html += memoChip(target, p, "r", n, crossT, autoN, autoC, confN, 1); });
-    html += memoChip(target, p, "g", 5, crossT, autoN, autoC, confN, 0);
-    nums.forEach(n => { html += memoChip(target, p, "b", n, crossT, autoN, autoC, confN, 2); });
+    nums.forEach(n => { html += memoChip(target, p, "r", n, crossT, autoN, autoC, confN, 1, ownOff); });
+    html += memoChip(target, p, "g", 5, crossT, autoN, autoC, confN, 0, ownOff);
+    nums.forEach(n => { html += memoChip(target, p, "b", n, crossT, autoN, autoC, confN, 2, ownOff); });
     html += '</div></div>';
   }
   return html;
@@ -1091,12 +1103,13 @@ function renderMemo(game){
   const entries = game.log || [];
   const isB = R.memoMode === "B";
   const ownTiles = game.hands[myId] || [];
+  const ownOff = ownOffKeys(ownTiles);
   let html = "";
   if(game.count === 2){
     // 2人：従来通り相手のメモ1つだけ
     const opp = R.order.filter(p => p !== myId)[0];
     const auto = isB ? computeMemoB({ mode:2, targetSize:size, ownTiles:ownTiles, entries:entries, oppId:opp }) : null;
-    html = memoPositionsHTML("main", size, memo.crossTile, auto);
+    html = memoPositionsHTML("main", size, memo.crossTile, auto, ownOff);
   } else {
     // 3〜4人：相手ごとのメモ＋中央の伏せ札メモ（中央は従来のメインメモをそのまま使う）
     const opps = R.order.filter(p => p !== myId);
@@ -1104,11 +1117,11 @@ function renderMemo(game){
     opps.forEach(pid => {
       const auto = isB ? computeMemoB({ mode:"player", targetSize:size, ownTiles:[], entries:entries, targetId:pid }) : null;
       panels += '<div class="memoPanel"><div class="memoTitle">👀 ' + esc(pname(pid)) + 'さんのタイル</div>' +
-        memoPositionsHTML(pid, size, memo.oppTile[pid] || {}, auto) + '</div>';
+        memoPositionsHTML(pid, size, memo.oppTile[pid] || {}, auto, ownOff) + '</div>';
     });
     const autoC = isB ? computeMemoB({ mode:3, targetSize:size, ownTiles:ownTiles, entries:entries }) : null;
     panels += '<div class="memoPanel centerMemo"><div class="memoTitle">🎯 中央の伏せ札</div>' +
-      memoPositionsHTML("main", size, memo.crossTile, autoC) + '</div>';
+      memoPositionsHTML("main", size, memo.crossTile, autoC, ownOff) + '</div>';
     html = '<div class="memoPanels cols' + (opps.length + 1) + '">' + panels + '</div>';
   }
   $("memoArea").innerHTML = html;
