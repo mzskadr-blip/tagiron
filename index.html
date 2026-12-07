@@ -855,7 +855,7 @@ function doAskQuestion(actorPid, cardId, choice){
   if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
   g.lastDecl = null;
   if(g.count === 2){
-    if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true); return; }
+    if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true, "deck"); return; }
     g.turn = (R.order.filter(p => p !== actorPid)[0]);
   } else {
     g.turn = nextActivePid(g, actorPid);
@@ -895,7 +895,7 @@ function finalizePending(g){
   if(g.deck && g.deck.length){ g.field.push(g.deck.shift()); }
   g.lastDecl = null;
   if(g.count === 2){
-    if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true); return; }
+    if(!g.field.length && !(g.deck && g.deck.length)){ finishGame(g, [], true, "deck"); return; }
     g.turn = (R.order.filter(p => p !== pend.asker)[0]);
   } else {
     g.turn = nextActivePid(g, pend.asker);
@@ -947,8 +947,8 @@ function buildRankings(g){
   const elims = (g.elimOrder || []).slice().reverse();
   return (g.finishOrder || []).concat(actives, elims);
 }
-function finishGame(g, rankings, draw){
-  g.rankings = rankings; g.draw = !!draw; g.pendingDecl = null;
+function finishGame(g, rankings, draw, reason){
+  g.rankings = rankings; g.draw = !!draw; g.drawReason = reason || null; g.pendingDecl = null;
   roomRef.update({ phase:"result", game: g });
 }
 function centerShouldEnd(g){
@@ -975,7 +975,7 @@ function submitDeclarationFor(pid, guess){
     const ok = judgeDeclaration(guess, g.hands[opp]);
     g.log.push({ type:"decl", pid: pid, correct: ok });
     if(g.finalChance === pid){
-      if(ok){ finishGame(g, [], true); }
+      if(ok){ finishGame(g, [], true, "both"); }
       else { finishGame(g, [g.startPlayer, pid], false); }
       return;
     }
@@ -1028,7 +1028,7 @@ $("btnDeclare").onclick = openDeclare;
 $("btnEndHost").onclick = () => {
   const game = R.game; if(!game || !isHost()) return;
   const g = JSON.parse(JSON.stringify(game));
-  if(g.count === 2){ finishGame(g, [], true); }
+  if(g.count === 2){ finishGame(g, [], true, "host"); }
   else { finishGame(g, buildRankings(g), false); }
 };
 
@@ -1527,7 +1527,8 @@ function renderResult(){
   const order = R.order || [];
   if(game.draw){
     $("resTitle").textContent = "🤝 引き分け";
-    $("resBody").innerHTML = game.count === 2 && !(game.rankings && game.rankings.length) ? "おたがい宣言が当たりませんでした" : "";
+    $("resBody").innerHTML = game.drawReason === "both" ? "🎉 おたがい宣言が正解！引き分けです"
+      : game.drawReason === "deck" ? "質問カードがなくなりました。引き分けです" : "";
   } else if(game.rankings && game.rankings.length){
     $("resTitle").textContent = "🏆 " + esc(pname(game.rankings[0])) + "さんの勝ち！";
     $("resBody").innerHTML = game.rankings.map((pid, i) =>
