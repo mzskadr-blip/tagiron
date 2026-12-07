@@ -781,14 +781,15 @@ function startGame(){
   order.forEach(pid => { const pl = (R.players || {})[pid]; if(pl && pl.isCom) coms[pid] = pl.comLevel || "normal"; });
   const tiles = shuffle(buildTiles());
   const handSize = count === 4 ? 4 : 5;
+  const playOrder = shuffle(order.slice()); // 手番の順番は毎ゲームシャッフル
   const hands = {}, status = {};
-  order.forEach((pid, i) => { hands[pid] = sortHand(tiles.slice(i*handSize, (i+1)*handSize)); status[pid] = "active"; });
+  playOrder.forEach((pid, i) => { hands[pid] = sortHand(tiles.slice(i*handSize, (i+1)*handSize)); status[pid] = "active"; });
   const rest = tiles.slice(order.length * handSize);
   const center = count >= 3 ? sortHand(rest.slice(0, handSize)) : null;
   const deckIds = shuffle(deckFor(count));
   const game = {
-    gameId: Date.now(), count: count, handSize: handSize, names: names, coms: coms,
-    turn: order[0], startPlayer: order[0],
+    gameId: Date.now(), count: count, handSize: handSize, names: names, coms: coms, order: playOrder,
+    turn: playOrder[0], startPlayer: playOrder[0],
     hands: hands, center: center,
     field: deckIds.slice(0, 6), deck: deckIds.slice(6),
     log: [], declared: {}, status: status,
@@ -801,7 +802,7 @@ function startGame(){
 
 /* ================= 質問 ================= */
 function respondentsFor(game, card, asker){
-  const order = R.order;
+  const order = game.order || R.order;
   if(game.count === 2){
     if(card.shared) return order.slice();
     return order.filter(p => p !== asker);
@@ -813,7 +814,7 @@ function respondentsFor(game, card, asker){
   return order.slice(); // 4人は全質問が共有扱い
 }
 function nextActivePid(game, fromPid){
-  const order = R.order;
+  const order = game.order || R.order;
   let i = order.indexOf(fromPid);
   for(let k=0;k<order.length;k++){
     i = (i + 1) % order.length;
