@@ -745,6 +745,11 @@ function pname(pid){
   const n = (R.players && R.players[pid] && R.players[pid].name) || (R.game && R.game.names && R.game.names[pid]);
   return n || "プレイヤー";
 }
+/* 2人モードのときだけ先攻・後攻を返す（それ以外は空） */
+function orderTag(pid, game){
+  if(!game || game.count !== 2 || !game.startPlayer) return "";
+  return pid === game.startPlayer ? "（先攻）" : "（後攻）";
+}
 const ANSWER_MODE_LBL = { auto:"自動", manual_check:"手動＋チェック", manual:"手動のみ" };
 function isHost(){ return R && R.host === myId; }
 
@@ -1448,7 +1453,7 @@ function renderGame(){
     else if(st === "finished"){ cls += " fin"; badge = '<span class="badge fin">' + ((game.finishOrder || []).indexOf(pid) + 1) + '位確定</span>'; }
     if(game.turn === pid && st === "active") cls += " turn";
     const isComChip = !!(game.coms && game.coms[pid]);
-    return '<span class="' + cls + '">' + (isComChip ? '🤖 ' : '') + esc(pname(pid)) + (pid === myId ? '<span class="badge">あなた</span>' : '') + badge + '</span>';
+    return '<span class="' + cls + '">' + (isComChip ? '🤖 ' : '') + esc(pname(pid)) + esc(orderTag(pid, game)) + (pid === myId ? '<span class="badge">あなた</span>' : '') + badge + '</span>';
   }).join("");
   // 状況テキスト
   let info = "";
@@ -1530,12 +1535,12 @@ function renderResult(){
     $("resBody").innerHTML = game.drawReason === "both" ? "🎉 おたがい宣言が正解！引き分けです"
       : game.drawReason === "deck" ? "質問カードがなくなりました。引き分けです" : "";
   } else if(game.rankings && game.rankings.length){
-    $("resTitle").textContent = "🏆 " + esc(pname(game.rankings[0])) + "さんの勝ち！";
+    $("resTitle").textContent = "🏆 " + pname(game.rankings[0]) + orderTag(game.rankings[0], game) + "さんの勝ち！";
     $("resBody").innerHTML = game.rankings.map((pid, i) =>
-      '<div class="rankRow">' + (i+1) + '位：' + esc(pname(pid)) + (game.status[pid] === "eliminated" ? '（脱落）' : '') + '</div>').join("");
+      '<div class="rankRow">' + (i+1) + '位：' + esc(pname(pid)) + esc(orderTag(pid, game)) + (game.status[pid] === "eliminated" ? '（脱落）' : '') + '</div>').join("");
   } else { $("resTitle").textContent = "結果"; $("resBody").innerHTML = ""; }
   let hh = "";
-  order.forEach(pid => { hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">' + esc(pname(pid)) + 'さんのタイル</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.hands[pid] || [], true) + '</div></div>'; });
+  order.forEach(pid => { hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">' + esc(pname(pid)) + esc(orderTag(pid, game)) + 'さんのタイル</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.hands[pid] || [], true) + '</div></div>'; });
   if(game.center) hh += '<div style="margin-bottom:8px;"><div style="font-size:13px;font-weight:bold;">中央のタイル（ターゲット）</div><div class="tiles" style="justify-content:flex-start;">' + tilesHTML(game.center, true) + '</div></div>';
   $("resHands").innerHTML = hh;
   renderLogPanels(game);
