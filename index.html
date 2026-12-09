@@ -978,7 +978,7 @@ function submitDeclarationFor(pid, guess){
   if(g.count === 2){
     const opp = R.order.filter(p => p !== pid)[0];
     const ok = judgeDeclaration(guess, g.hands[opp]);
-    g.log.push({ type:"decl", pid: pid, correct: ok });
+    g.log.push({ type:"decl", pid: pid, correct: ok, guess: guess });
     if(g.finalChance === pid){
       if(ok){ finishGame(g, [], true, "both"); }
       else { finishGame(g, [g.startPlayer, pid], false); }
@@ -987,21 +987,21 @@ function submitDeclarationFor(pid, guess){
     if(ok){
       if(pid === g.startPlayer){
         g.finalChance = opp; g.turn = opp;
-        g.lastDecl = { pid: pid, correct: true, finalPending: true };
+        g.lastDecl = { pid: pid, correct: true, finalPending: true, guess: guess };
         roomRef.child("game").set(g);
       } else {
         finishGame(g, [pid, opp], false);
       }
       return;
     }
-    g.lastDecl = { pid: pid, correct: false };
+    g.lastDecl = { pid: pid, correct: false, guess: guess };
     g.turn = opp;
     roomRef.child("game").set(g);
     return;
   }
   // 3〜4人：中央がターゲット
   const ok = judgeDeclaration(guess, g.center);
-  g.log.push({ type:"decl", pid: pid, correct: ok });
+  g.log.push({ type:"decl", pid: pid, correct: ok, guess: guess });
   if(!g.declared) g.declared = {};
   g.declared[pid] = true;
   g.pendingDecl = null;
@@ -1009,12 +1009,12 @@ function submitDeclarationFor(pid, guess){
     g.status[pid] = "finished";
     if(!Array.isArray(g.finishOrder)) g.finishOrder = [];
     g.finishOrder.push(pid);
-    g.lastDecl = { pid: pid, correct: true };
+    g.lastDecl = { pid: pid, correct: true, guess: guess };
   } else {
     g.status[pid] = "eliminated";
     if(!Array.isArray(g.elimOrder)) g.elimOrder = [];
     g.elimOrder.push(pid);
-    g.lastDecl = { pid: pid, correct: false };
+    g.lastDecl = { pid: pid, correct: false, guess: guess };
   }
   if(g.turn === pid && g.status[pid] !== "active") g.turn = nextActivePid(g, pid);
   if(centerShouldEnd(g)){ finishGame(g, buildRankings(g), false); return; }
@@ -1283,6 +1283,11 @@ function renderAnswerArea(game){
 }
 
 /* ================= 質問ログ（答えた人ごとに分割） ================= */
+/* 宣言の予想を「赤1・青2・緑5」の形に整形する */
+function fmtGuess(guess){
+  const CM = { r:"赤", b:"青", g:"緑" };
+  return (guess || []).map(t => (CM[t.c] || "") + t.n).join("・");
+}
 function renderLogPanels(game){
   const order = R.order || [];
   const log = game.log || [];
@@ -1294,9 +1299,14 @@ function renderLogPanels(game){
     pids = [opp, myId].filter(Boolean);
   }
   const panelsHTML = '<div class="logSplit' + (game.count === 2 ? " two" : "") + '">' + pids.map(pid => {
-    const ents = qa.filter(e => e.answers && e.answers[pid]);
+    // 2人モードでは、その人のタイルを当てにいった宣言も、その人のパネルに時系列で混ぜる
+    const ents = log.filter(e => e.type === "decl" ? (game.count === 2 && e.pid !== pid) : (e.answers && e.answers[pid]));
     let h = '<div class="logPanel"><h3>' + esc(pname(pid)) + 'さんへの質問</h3>';
     h += ents.map(ent => {
+      if(ent.type === "decl"){
+        return '<div class="ent"><span class="q">📣 ' + esc(pname(ent.pid)) + 'さんの宣言</span>' +
+          '<div>→ ' + (ent.guess ? esc(fmtGuess(ent.guess)) + '：' : '') + (ent.correct ? "正解！🎉" : "不正解でした") + '</div></div>';
+      }
       const q = questionById(ent.card);
       return '<div class="ent"><span class="q">' + esc(q ? q.text : "") + (ent.choice != null ? "（" + ent.choice + "を選択）" : "") + '</span>' +
         '<div class="asker">質問：' + esc(pname(ent.asker)) + 'さん</div>' +
@@ -1305,7 +1315,7 @@ function renderLogPanels(game){
     return h + '</div>';
   }).join("") + '</div>';
   const eventsHTML = events.length
-    ? '<b>できごと</b><br>' + events.map(e => '📣 ' + esc(pname(e.pid)) + 'さんの宣言：' + (e.correct ? "正解！🎉" : "不正解でした")).join("<br>")
+    ? '<b>できごと</b><br>' + events.map(e => '📣 ' + esc(pname(e.pid)) + 'さんの宣言：' + (e.guess ? esc(fmtGuess(e.guess)) + ' → ' : '') + (e.correct ? "正解！🎉" : "不正解でした")).join("<br>")
     : "";
   $("gLogPanels").innerHTML = panelsHTML;
   $("gEvents").innerHTML = eventsHTML;
@@ -1470,7 +1480,7 @@ function renderGame(){
   else if(game.turn === myId && game.status[myId] === "active") info = "あなたの番です。質問カードを選んでね";
   else if(game.status[myId] !== "active") info = game.status[myId] === "finished" ? "🎉 あなたは当てました！他の人の結果を待っています" : "あなたは脱落しました。観戦中です（質問への回答は自動で続きます）";
   else info = esc(pname(game.turn)) + "さんの番です";
-  if(game.lastDecl) info += '<br>📣 ' + esc(pname(game.lastDecl.pid)) + 'さんの宣言：' + (game.lastDecl.correct ? "正解！🎉" : "不正解でした");
+  if(game.lastDecl) info += '<br>📣 ' + esc(pname(game.lastDecl.pid)) + 'さんの宣言：' + (game.lastDecl.guess ? esc(fmtGuess(game.lastDecl.guess)) + ' → ' : '') + (game.lastDecl.correct ? "正解！🎉" : "不正解でした");
   $("gInfo").innerHTML = info;
   // ターゲット表示
   if(game.count === 2) $("gTarget").innerHTML = "ターゲット：" + esc(pname(order.filter(p => p !== myId)[0])) + "さんのタイル（5枚）";
